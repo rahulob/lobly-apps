@@ -551,7 +551,101 @@ do
 end
 
 -- Every app: taps, holds and swipes anywhere never fail
-for _, id in ipairs({ "pomodoro", "calculator", "2048", "minesweeper", "sudoku", "dice", "dailyword", "ladder", "whodunit", "flashcards" }) do
+-- Sokoban: every level is whole, the first ones can be played to the end, and undo and saves work
+do
+  saved = nil
+  local app = open("sokoban")
+  same(find(app, "view"), "home", "Sokoban opens at its levels")
+  local levels = find(app, "levels")
+  same(#levels, 60, "60 levels")
+  local load_level, step, solved = find(app, "load_level"), find(app, "step"), find(app, "solved")
+  for n, level in ipairs(levels) do
+    local boxes, spots, players = 0, 0, 0
+    for _, row in ipairs(level.rows) do
+      for c in row:gmatch(".") do
+        if c == "$" or c == "*" then boxes = boxes + 1 end
+        if c == "." or c == "*" or c == "+" then spots = spots + 1 end
+        if c == "@" or c == "+" then players = players + 1 end
+      end
+    end
+    assert(boxes == spots and boxes >= 2 and players == 1, "level " .. n)
+  end
+  -- The fewest moves for the levels with two boxes, found by trying every way
+  local function solve(n)
+    load_level(n)
+    local queue, seen, head = { "" }, {}, 1
+    while head <= #queue do
+      local played = queue[head]
+      head = head + 1
+      for _, letter in ipairs({ "u", "r", "d", "l" }) do
+        load_level(n, played)
+        if step(letter) then
+          if solved() then return find(app, "moves") end
+          local key = {}
+          for i in pairs(find(app, "box")) do key[#key + 1] = i end
+          table.sort(key)
+          local name = find(app, "px") .. "," .. find(app, "py") .. ":" .. table.concat(key, ",")
+          if not seen[name] then
+            seen[name] = true
+            queue[#queue + 1] = find(app, "moves")
+          end
+        end
+      end
+    end
+  end
+  local first
+  for n = 1, 20 do
+    local way = solve(n)
+    if n == 1 then first = way end
+    assert(way, "level " .. n .. " cannot be solved")
+    local count = 0
+    for _ in way:gmatch("%u") do count = count + 1 end
+    assert(count >= levels[n].pushes, "level " .. n .. " pushes")
+  end
+  -- Play level 1 by the arrows, undo a move, and finish it
+  saved = nil
+  app = open("sokoban")
+  find(app, "open_level")(1)
+  local way = first
+  load_level, step, solved = find(app, "load_level"), find(app, "step"), find(app, "solved")
+  local move = find(app, "move")
+  move(way:sub(1, 1):lower())
+  find(app, "undo")()
+  same(find(app, "moves"), "", "undo")
+  for letter in way:gmatch(".") do move(letter:lower()) app.draw() end
+  same(solved(), true, "level 1 solved")
+  same(find(app, "best")[1], #way, "its best")
+  app = open("sokoban", true)
+  same(find(app, "solved_count")(), 1, "solved levels are kept")
+  find(app, "open_level")(2)
+  find(app, "move")("d")
+  find(app, "move")("r")
+  local moves = find(app, "moves")
+  app = open("sokoban", true)
+  load_level = find(app, "load_level")
+  same(find(app, "moves"), moves, "the open level goes on")
+  find(app, "restart")()
+  same(find(app, "moves"), "", "restart")
+  set(app, "view", "game")
+  app.draw()
+  -- A tap far away walks there without pushing anything
+  local board = find(app, "board")
+  local walk_to = find(app, "walk_to")
+  load_level(2)
+  local px, py = find(app, "px"), find(app, "py")
+  for y = 0, find(app, "height") - 1 do
+    for x = 0, find(app, "width") - 1 do
+      load_level(2)
+      if walk_to(x, y) then
+        same(find(app, "px") == x and find(app, "py") == y, true, "walked there")
+        same(find(app, "moves"):find("%u"), nil, "no push on a walk")
+      end
+    end
+  end
+  assert(board.s > 0 and px)
+end
+
+for _, id in ipairs({ "pomodoro", "calculator", "2048", "minesweeper", "sudoku", "dice", "dailyword", "ladder", "whodunit", "flashcards", "sokoban" }) do
   for _ = 1, 20 do
     local app = open(id)
     for _ = 1, 300 do

@@ -1,0 +1,8 @@
+{
+  "name": "Sokoban",
+  "version": "1.0.0",
+  "description": "Push the boxes onto their spots, in 60 levels",
+  "type": "game",
+  "api": 2,
+  "icon": "0000003ffffc20000427e7e424242425a42425a5a42425a427e4242007e420000427e0042421842663c425a7e425a7e42663c424218427e0042000043ffffc000000000000000000"
+}

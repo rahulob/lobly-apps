@@ -13,6 +13,7 @@ Apps for Lobly OS, firmware for the Seeed reTerminal Sticky. On the device, open
 | 2048 | Swipe to join equal tiles |
 | Dice | Roll up to six dice, d4 to d20 |
 | Minesweeper | Find the mines; hold a square to flag it |
+| Sokoban | Push the boxes onto their spots in 60 levels, with undo, restart and your fewest moves. The levels are made by `tools/make_sokoban.py`, which checks that each one can be solved, so they are free to share |
 | Sudoku | Three levels, with notes, a clock that stops while you are away, and your best and average times |
 | Whodunit | 400 numbered cases in four levels, from Noob to Mastermind: read the clues, mark the table (a yes crosses out the rest of its row and column), name the culprit |
 | Wordle | Find the five-letter word in six tries, with your numbers on its first page (folder `dailyword`) |
