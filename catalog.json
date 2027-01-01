@@ -120,7 +120,7 @@
     {
       "id": "dailyword",
       "name": "Wordle",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "description": "Find the five-letter word in six tries",
       "type": "game",
       "api": 1,

@@ -357,29 +357,42 @@ local function number(n)
 end
 
 -- One square of the grid, or of the key to it. `kind` is "hit", "near", "miss" or nil.
+-- The screen draws text in black or white only, so a gray letter is a black one with
+-- every other row and column of pixels taken out: one in four stays, as in a gray fill.
+-- Thin letters keep their columns, or little would be left.
+local function fade(x, y, w, h, thin)
+  for row = y + 1, y + h - 1, 2 do lobly.rect(x, row, w, 1, "white") end
+  if thin then return end
+  for column = x + 1, x + w - 1, 2 do lobly.rect(column, y, 1, h, "white") end
+end
+
+-- In place: black. Elsewhere: a white square with a thick border. Not in the word: a gray letter.
 local function tile(x, y, size, kind, letter, typed)
   local color = "black"
   if kind == "hit" then
     lobly.rect(x, y, size, size, "black", 8)
     color = "white"
   elseif kind == "near" then
-    lobly.frame(x, y, size, size, 2, 8)
-    lobly.circle(x + size // 2, y + size // 2, size // 2 - 4)
-    lobly.circle(x + size // 2, y + size // 2, size // 2 - 4 - math.max(3, size // 12), "white")
+    lobly.frame(x, y, size, size, math.max(3, size // 14), 8)
   elseif kind == "miss" then
-    lobly.rect(x, y, size, size, "light", 8)
-    color = "gray"
+    lobly.frame(x, y, size, size, 1, 8)
   else
     lobly.frame(x, y, size, size, typed and 3 or 1, 8)
   end
   if letter and letter ~= "" then
     local scale = size >= 48 and 2 or 1
-    local _, text_h = lobly.text_size("A", scale)
-    lobly.big(letter:upper(), x + size // 2, y + (size - text_h) // 2, scale, "center", color)
+    local text_w, text_h = lobly.text_size(letter:upper(), scale)
+    local top = y + (size - text_h) // 2
+    lobly.big(letter:upper(), x + size // 2, top, scale, "center", color)
+    if kind == "miss" then fade(x + (size - text_w) // 2 - 2, top, text_w + 4, text_h) end
+  elseif kind == "miss" then
+    -- The legend's square: a gray letter stands for every one
+    local _, text_h = lobly.text_size("A", "small")
+    lobly.text("A", x + size // 2, y + (size - text_h) // 2, "small", "center")
+    fade(x + 2, y + 2, size - 4, size - 4, true)
   end
 end
 
--- What the three kinds of square mean
 local function legend(y)
   local w = lobly.size()
   local items = { { "hit", "In place" }, { "near", "Elsewhere" }, { "miss", "Not in word" } }
