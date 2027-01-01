@@ -94,7 +94,7 @@
     {
       "id": "sudoku",
       "name": "Sudoku",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "description": "Three levels, with notes, a clock and your best times",
       "type": "game",
       "api": 2,

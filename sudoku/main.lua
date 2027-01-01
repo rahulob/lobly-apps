@@ -203,6 +203,20 @@ local function enter(digit)
   lobly.beep(2600, 200)
 end
 
+-- A line of round dots, in any color
+local function slash(x1, y1, x2, y2, color)
+  local count = math.max(math.abs(x2 - x1), math.abs(y2 - y1)) // 2 + 1
+  for k = 0, count do lobly.circle(x1 + (x2 - x1) * k // count, y1 + (y2 - y1) * k // count, 2, color) end
+end
+
+-- A small stopwatch: a ring, a button on top and one hand
+local function stopwatch(x, y)
+  lobly.circle(x + 11, y + 13, 10)
+  lobly.circle(x + 11, y + 13, 7, "white")
+  lobly.rect(x + 8, y, 7, 3, "black")
+  lobly.rect(x + 10, y + 7, 2, 7, "black")
+end
+
 local function button(label, x, y, w, h, filled, action, font)
   font = font or "large"
   if filled then lobly.rect(x, y, w, h, "black", 10) else lobly.frame(x, y, w, h, 2, 10) end
@@ -312,16 +326,23 @@ function app.draw()
   left, grid_y = (w - cell * 9) // 2, top + 14
 
   local placed, wrong, empty = {}, 0, 0
+  -- The digit of the chosen square, shown black wherever it stands
+  local same = digits[selected] or 0
   for i = 1, 81 do
     local x, y = left + (i - 1) % 9 * cell, grid_y + (i - 1) // 9 * cell
     local digit = digits[i]
-    if given[i] then lobly.rect(x, y, cell, cell, "light") end
+    local lit = same > 0 and digit == same and not solved
+    if lit then
+      lobly.rect(x, y, cell, cell, "black")
+    elseif given[i] then
+      lobly.rect(x, y, cell, cell, "light")
+    end
     if digit > 0 then
       placed[digit] = (placed[digit] or 0) + 1
-      lobly.big(tostring(digit), x + cell // 2, y + cell // 2 - 14, 1, "center")
+      lobly.big(tostring(digit), x + cell // 2, y + cell // 2 - 14, 1, "center", lit and "white" or "black")
       if digit ~= solution[i] then
         wrong = wrong + 1
-        if checked then lobly.line(x + 8, y + cell - 8, x + cell - 8, y + 8, 3) end
+        if checked then slash(x + 8, y + cell - 8, x + cell - 8, y + 8, lit and "white" or "black") end
       end
     else
       empty = empty + 1
@@ -338,12 +359,26 @@ function app.draw()
     lobly.rect(left - 2, grid_y + k * cell - thick // 2, cell * 9 + 4, thick)
   end
   if not solved then
-    lobly.frame(left + (selected - 1) % 9 * cell, grid_y + (selected - 1) // 9 * cell, cell, cell, 5)
+    local sx, sy = left + (selected - 1) % 9 * cell, grid_y + (selected - 1) // 9 * cell
+    lobly.frame(sx, sy, cell, cell, 5)
+    if same > 0 then
+      -- A black square needs a white ring inside to show that it is the chosen one
+      local a, t = 7, 3
+      lobly.rect(sx + a, sy + a, cell - 2 * a, t, "white")
+      lobly.rect(sx + a, sy + cell - a - t, cell - 2 * a, t, "white")
+      lobly.rect(sx + a, sy + a, t, cell - 2 * a, "white")
+      lobly.rect(sx + cell - a - t, sy + a, t, cell - 2 * a, "white")
+    end
   end
 
   local y = grid_y + cell * 9 + 8
   shown_minute = seconds() // 60
-  local message = string.format("%s   ·   %d left   ·   %d min", NAMES[level], empty, shown_minute)
+  -- The clock, at the right end of the title row
+  local clock_text = solved and duration(seconds()) or string.format("%d min", shown_minute)
+  local clock_w = lobly.text_size(clock_text, "large")
+  lobly.text(clock_text, w - 18, top - 46, "large", "right")
+  stopwatch(w - 18 - clock_w - 30, top - 43)
+  local message = string.format("%s   ·   %d left", NAMES[level], empty)
   if solved then
     message = string.format(new_best and "Solved in %s, a new best!" or "Solved in %s", duration(seconds()))
   elseif checked then
