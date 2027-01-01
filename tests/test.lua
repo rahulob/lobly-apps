@@ -274,8 +274,117 @@ for level = 1, 3 do
   end
 end
 
+-- Flashcards: the two decks are the same one, exported by Anki 25.9 in its current and its older format
+do
+  local cards_dir, clock, files, unpacked = os.tmpname(), 1798826000, {}, nil
+  os.remove(cards_dir)
+  lobly.time = function() return clock, 19800 end
+  lobly.files = function() return files end
+  lobly.unpack = function(name, entry, target)
+    if entry ~= unpacked then return false, "missing" end
+    local from, to = assert(io.open("tests/decks/" .. name:gsub("apkg$", "db"), "rb")), assert(io.open(cards_dir .. target, "wb"))
+    to:write(from:read("a"))
+    from:close()
+    to:close()
+    return true
+  end
+  lobly.read = function(name, offset, length)
+    local f = io.open(cards_dir .. name, "rb")
+    if not f then return nil end
+    f:seek("set", offset)
+    local s = f:read(length)
+    f:close()
+    return s
+  end
+  lobly.write = function(name, offset, s)
+    local f = io.open(cards_dir .. name, offset == 0 and not io.open(cards_dir .. name) and "w+b" or "r+b")
+    f:seek("set", offset)
+    f:write(s)
+    f:close()
+    return true
+  end
+  lobly.remove = function(name) os.remove(cards_dir .. name) return true end
+
+  local function open_deck(app)
+    find(app, "open_deck")(find(app, "decks")[1])
+    for _ = 1, 100 do
+      if find(app, "view") == "deck" then return find(app, "scan") end
+      app.tick()
+      app.draw()
+    end
+    error("the deck does not open: " .. tostring(find(app, "message_text")))
+  end
+  local want = {
+    { "What is the capital of France?", "Paris" },
+    { "Name three <primary> colours & say why", "• Red\n• Yellow\n• Blue\nThey mix into the rest." },
+    { "der Hund", "the dog" }, { "the dog", "der Hund" }, { "uno", "one" }, { "7 × 8", "56" },
+    { "\1[...]\2 are the powerhouse of the cell", "\1Mitochondria\2 are the powerhouse of the cell\nBiology, chapter 2" },
+    { "Mitochondria are the \1[role]\2 of the cell", "Mitochondria are the \1powerhouse\2 of the cell\nBiology, chapter 2" },
+    { "Which flag? [image]", "Norway" }, { "水はどこですか", "Where is the water?" }, { "नमस्ते", "Hello (Hindi)" },
+  }
+  for name, entry in pairs({ new = "collection.anki21b", old = "collection.anki21" }) do
+    unpacked = entry
+    files = { { name = name .. ".apkg", size = 10, modified = 1 } }
+    local app = open("flashcards")
+    local scan = open_deck(app)
+    -- Anki's own progress comes along: one review due, one later, one card suspended
+    same(scan.new_today .. " " .. scan.learn .. " " .. scan.due_today .. " " .. scan.started, "9 0 1 2", "counts")
+    find(app, "start_study")()
+    local load_card = find(app, "load_card")
+    for i, texts in ipairs(want) do
+      local card = load_card(i - 1)
+      same(card.question, texts[1], "question " .. i)
+      same(card.answer, texts[2], "answer " .. i)
+    end
+    local function record(i) return find(app, "write_record")((find(app, "record_at")(i))) end
+    for choice = 1, 4 do
+      local i = find(app, "study").card.i
+      local before = record(i)
+      find(app, "answer")(choice)
+      assert(record(i) ~= before, "an answer is saved")
+      find(app, "undo")()
+      same(find(app, "study").card.i, i, "undo shows the card again")
+      same(record(i), before, "undo")
+    end
+    local answers = 0
+    while find(app, "view") == "card" do
+      app.draw()
+      app.button("confirm")
+      app.draw()
+      app.button("confirm")
+      clock = clock + 15
+      answers = answers + 1
+    end
+    same(answers, 19, "9 new cards twice and one review")
+    app.draw()
+    -- The next day, and with a newer export of the same deck
+    clock = clock + 86400
+    files[1].size = 11
+    app = open("flashcards", true)
+    scan = open_deck(app)
+    same(scan.new_today .. " " .. scan.due_today .. " " .. scan.started, "0 9 11", "a new export keeps the progress")
+    clock = 1798826000
+  end
+
+  -- The four answers, as Anki gives them for its usual settings
+  local app = open("flashcards")
+  local function waits(state, step, interval, due)
+    local out = {}
+    local card = { state = state, step = step, interval = interval, ease = 2500, due = due or 0 }
+    for i, c in ipairs(find(app, "choices")(card, 100)) do out[i] = find(app, "wait_text")(c) end
+    return table.concat(out, ", ")
+  end
+  same(waits(0, 0, 0), "1 min, 6 min, 10 min, 4 days", "new")
+  same(waits(1, 1, 0), "1 min, 10 min, 1 day, 4 days", "second step")
+  same(waits(2, 0, 10, 100), "10 min, 12 days, 25 days, 1.1 mo", "review")
+  same(waits(2, 0, 1, 100), "10 min, 2 days, 3 days, 4 days", "first review")
+  same(waits(3, 0, 1), "10 min, 15 min, 1 day, 2 days", "relearning")
+  for _, name in ipairs({ "1.db", "1.idx", "2.db", "2.idx" }) do os.remove(cards_dir .. name) end
+  files = {}
+end
+
 -- Every app: taps, holds and swipes anywhere never fail
-for _, id in ipairs({ "pomodoro", "calculator", "2048", "minesweeper", "sudoku", "dice", "dailyword", "ladder", "whodunit" }) do
+for _, id in ipairs({ "pomodoro", "calculator", "2048", "minesweeper", "sudoku", "dice", "dailyword", "ladder", "whodunit", "flashcards" }) do
   for _ = 1, 20 do
     local app = open(id)
     for _ = 1, 300 do

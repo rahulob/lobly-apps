@@ -1,0 +1,8 @@
+{
+  "name": "Flashcards",
+  "version": "1.0.0",
+  "description": "Study Anki decks from the SD card",
+  "type": "app",
+  "api": 3,
+  "icon": "00000000000003fff00400080400081fffc82000282000282030282048282084282084282004282008282010282010302000202010202000202000201fffc0000000000000000000"
+}

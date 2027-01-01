@@ -5,6 +5,7 @@ Apps for Lobly OS, firmware for the Seeed reTerminal Sticky. On the device, open
 | App | |
 | --- | --- |
 | Calculator | Sums with the keypad |
+| Flashcards | Study Anki decks (`.apkg`) from the SD card |
 | Pomodoro | 25 minutes of focus, then a break |
 
 | Game | |
@@ -26,7 +27,7 @@ Each folder is one app: `app.json` describes it, `main.lua` is the code (Lua 5.4
 3. Run `python3 tools/make_catalog.py`, which puts the icon in `app.json`, copies the code in `shared` into the games that use it, and writes `catalog.json`.
 4. Push to `main`. GitHub can take about 5 minutes to serve the new files.
 
-`api` in `app.json` is the version of the `lobly` functions that the app needs. 1 came with Lobly OS 0.2.0. 2 came with 0.3.0 and adds `swipe`, `hold` and more exact numbers.
+`api` in `app.json` is the version of the `lobly` functions that the app needs. 1 came with Lobly OS 0.2.0. 2 came with 0.3.0 and adds `swipe`, `hold` and more exact numbers. 3 comes with 0.4.0 and adds files of the app's own and text in the reading font.
 
 `type` is `app` or `game`, and decides where the device lists it. Lobly OS before 0.4.0 lists everything under Apps.
 
@@ -37,3 +38,14 @@ The icon is the picture in `icons/<folder>.txt`: 24 lines of 24 characters, `#` 
 Word Guess and Word Ladder carry their puzzles in the code, so they need no Wi-Fi. Each new game picks one at random, and none comes back before all were played. The choice, the score and the keyboard are in `shared/words.lua`: change them there, not in the games.
 
 `tools/make_words.py` made the word lists from SCOWL (`licenses/SCOWL.txt`). A save names a puzzle by its place in the list, so add new ones at the end.
+
+## Flashcards
+
+It opens the `.apkg` files that [Anki](https://apps.ankiweb.net) exports, in the current and the older format. Copy them into the `flashcards` folder on the SD card. The app is not part of Anki and has nothing to do with its makers.
+
+- The first time a deck opens, its database is unpacked from the file and stays on the card. The notes are read from it when a card is shown.
+- Progress is kept on the device, in a file of its own for each deck. Progress that Anki exported with the deck is taken over once. A newer export with the same name adds its new cards, and progress made here stays. Nothing goes back to Anki.
+- Cards come back with Anki's older method, SM-2, and its usual settings: steps of 1 and 10 minutes, 20 new cards a day (can be changed for each deck), up to 200 reviews a day.
+- Cards are shown as text. Pictures appear as `[image]`, and sound, colours and card styles are left out. Subdecks are studied together.
+
+`tests/decks` holds a small deck in both formats, without its zip.
