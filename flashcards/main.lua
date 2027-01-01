@@ -1180,6 +1180,75 @@ local function draw_done(top)
   button("Back to the decks", 40, h // 2 + 64, w - 80, 64, to_list, true)
 end
 
+-- The font of the cards. Lobly OS 0.5.0 lets an app pick one; before that, cards use the reading font.
+local FONT_FILE = "font.txt"
+local font_name -- nil: the reading font
+local font_page = 0
+local FONT_ROWS = 7
+
+local function apply_font(name)
+  if not lobly.book_font then return end
+  if not (name and lobly.book_font(name)) then
+    name = nil
+    lobly.book_font(nil)
+  end
+  font_name = name
+  widths, width_count = {}, 0
+  if study then study.lines = nil end
+end
+
+local function load_font()
+  if not lobly.book_font then return end
+  local saved = lobly.read(FONT_FILE, 0, 200)
+  if saved and saved ~= "" then apply_font(saved) end
+end
+
+local function choose_font(name)
+  apply_font(name)
+  lobly.remove(FONT_FILE)
+  if font_name then lobly.write(FONT_FILE, 0, font_name) end
+  lobly.redraw(true)
+end
+
+local function draw_fonts(top)
+  local w, h = lobly.size()
+  button("Decks", 16, top + 8, 92, 40, to_list)
+  lobly.text("Font for the cards", w // 2 + 40, top + 16, "large", "center")
+  local choices = { { nil, "Reading font", "The font you read books in" } }
+  for _, name in ipairs(lobly.fonts()) do choices[#choices + 1] = { name, name } end
+  local pages = (#choices + FONT_ROWS - 1) // FONT_ROWS
+  font_page = math.min(font_page, pages - 1)
+  local y = top + 64
+  for k = font_page * FONT_ROWS + 1, math.min(#choices, (font_page + 1) * FONT_ROWS) do
+    local c = choices[k]
+    local on = c[1] == font_name
+    lobly.circle(44, y + 30, 14)
+    lobly.circle(44, y + 30, 11, "white")
+    if on then lobly.circle(44, y + 30, 7) end
+    lobly.text(c[2], 72, y + (c[3] and 8 or 18), "large")
+    if c[3] then lobly.text(c[3], 72, y + 36, "small") end
+    lobly.rect(24, y + 60, w - 48, 1, "gray")
+    area(0, y, w, 60, function() choose_font(c[1]) end)
+    y = y + 62
+  end
+  if pages > 1 then
+    if font_page > 0 then
+      button("Previous", 16, y + 8, 120, 44, function() font_page = font_page - 1 lobly.redraw(true) end)
+    end
+    lobly.text(string.format("%d of %d", font_page + 1, pages), w // 2, y + 20, "small", "center")
+    if font_page + 1 < pages then
+      button("Next", w - 136, y + 8, 120, 44, function() font_page = font_page + 1 lobly.redraw(true) end)
+    end
+  end
+  -- How a card looks in it
+  local from = h - 150
+  lobly.rect(16, from - 12, w - 32, 2, "gray")
+  lobly.text("How cards look", 24, from, "small")
+  local sample = "Aa Bb Cc 123  あお 青  ¿Qué?"
+  lobly.text_size(sample, "book")
+  paragraph(sample, 24, from + 34, w - 48, "book", true)
+end
+
 local ROWS, ROW_H = 7, 76
 
 local function shown_decks()
@@ -1202,6 +1271,10 @@ end
 local function draw_list(top)
   local w, h = lobly.size()
   local y = top + 12
+  if lobly.fonts then
+    button("Font", w - 108, top + 8, 92, 40, function() show("fonts") end)
+    y = top + 60
+  end
   if message_text then
     y = paragraph(message_text, 24, y + 4, w - 48, "medium") + 12
   end
@@ -1274,7 +1347,10 @@ end
 
 local app = {}
 
-function app.start() read_list() end
+function app.start()
+  load_font()
+  read_list()
+end
 
 function app.draw()
   local top = lobly.header("Flashcards")
@@ -1287,6 +1363,8 @@ function app.draw()
     draw_done(top)
   elseif view == "import" then
     draw_import(top)
+  elseif view == "fonts" then
+    draw_fonts(top)
   elseif view == "loading" then
     local w, h = lobly.size()
     lobly.text("Loading…", w // 2, h // 2 - 20, "medium", "center")

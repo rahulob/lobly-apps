@@ -42,7 +42,7 @@
     {
       "id": "flashcards",
       "name": "Flashcards",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Study Anki decks from the SD card",
       "type": "app",
       "api": 3,
@@ -94,8 +94,8 @@
     {
       "id": "whodunit",
       "name": "Whodunit",
-      "version": "1.0.0",
-      "description": "Read the clues, name the culprit",
+      "version": "1.1.0",
+      "description": "400 cases in four levels: read the clues, name the culprit",
       "type": "game",
       "api": 1,
       "icon": "00000003e0000ff8001c1c00380e00330600640300640300600300600300600300300600380e001c1d000ffb8003e7c00003e00001f00000f800007c00003e00001c000008000000",
@@ -105,26 +105,26 @@
       ]
     },
     {
-      "id": "dailyword",
-      "name": "Word Guess",
-      "version": "1.1.0",
-      "description": "Find the five-letter word",
+      "id": "ladder",
+      "name": "Word Ladder",
+      "version": "1.2.0",
+      "description": "Change one letter at a time",
       "type": "game",
       "api": 1,
-      "icon": "0000001ffff83ffffc40000240000240000240000240000241818241818241998241998241bd8241bd8240ff0240e7024000024000024000024000024000023ffffc1ffff8000000",
+      "icon": "00000006006006006006006007ffe007ffe006006006006006006007ffe007ffe006006006006006006007ffe007ffe006006006006006006007ffe007ffe0060060060060000000",
       "files": [
         "app.json",
         "main.lua"
       ]
     },
     {
-      "id": "ladder",
-      "name": "Word Ladder",
-      "version": "1.1.0",
-      "description": "Change one letter at a time",
+      "id": "dailyword",
+      "name": "Wordle",
+      "version": "1.2.0",
+      "description": "Find the five-letter word in six tries",
       "type": "game",
       "api": 1,
-      "icon": "00000006006006006006006007ffe007ffe006006006006006006007ffe007ffe006006006006006006007ffe007ffe006006006006006006007ffe007ffe0060060060060000000",
+      "icon": "7fc3feffe4f9ffe5fdffe78fffe707ffe707ffe707ffe78fffe5fdffe4f97fc3fe0000000000007fc3fed567ffaaa7ffd567ffaaa7ffd567ffaaa7ffd567ffaaa7ffd567ff7fc3fe",
       "files": [
         "app.json",
         "main.lua"

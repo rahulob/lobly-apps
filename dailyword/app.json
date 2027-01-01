@@ -1,8 +1,8 @@
 {
-  "name": "Word Guess",
-  "version": "1.1.0",
-  "description": "Find the five-letter word",
+  "name": "Wordle",
+  "version": "1.2.0",
+  "description": "Find the five-letter word in six tries",
   "type": "game",
   "api": 1,
-  "icon": "0000001ffff83ffffc40000240000240000240000240000241818241818241998241998241bd8241bd8240ff0240e7024000024000024000024000024000023ffffc1ffff8000000"
+  "icon": "7fc3feffe4f9ffe5fdffe78fffe707ffe707ffe707ffe78fffe5fdffe4f97fc3fe0000000000007fc3fed567ffaaa7ffd567ffaaa7ffd567ffaaa7ffd567ffaaa7ffd567ff7fc3fe"
 }

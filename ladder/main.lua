@@ -11,6 +11,8 @@ do
   local used = {} -- the puzzles played since the list last ran out, by number
   local current, mark, text -- the last game: its puzzle, "p" playing, "w" won or "l" lost, and what was played
   local played, won, streak = 0, 0, 0
+  local best = 0 -- the longest run of wins
+  local wins_in = {} -- wins by the number of tries, for games that count them
   local areas = {}
 
   -- Version 1.0.0 had a puzzle a day: a mark for each, then what was played
@@ -33,11 +35,19 @@ do
 
   function words.load()
     used, current, mark, text = {}, nil, nil, nil
-    played, won, streak = 0, 0, 0
+    played, won, streak, best, wins_in = 0, 0, 0, 0, {}
     local saved = lobly.load() or ""
+    -- Version 3 adds the longest run and the wins by tries to version 2
     local a, b, c, n, m, bits, moves = saved:match("^2 (%d+) (%d+) (%d+) (%d+) ([plw])\n(%x*)\n(%l*)$")
+    local top, tries
+    if not a then
+      a, b, c, top, n, m, tries, bits, moves =
+        saved:match("^3 (%d+) (%d+) (%d+) (%d+) (%d+) ([plw]) ([%d,]*)\n(%x*)\n(%l*)$")
+    end
     if not a then return load_days(saved) end
     played, won, streak = math.tointeger(tonumber(a)), math.tointeger(tonumber(b)), math.tointeger(tonumber(c))
+    best = math.max(streak, math.tointeger(tonumber(top or "0")) or 0)
+    for count in (tries or ""):gmatch("%d+") do wins_in[#wins_in + 1] = math.tointeger(tonumber(count)) end
     current, mark, text = math.tointeger(tonumber(n)), m, moves
     for i = 1, #bits do
       local four = tonumber(bits:sub(i, i), 16)
@@ -58,8 +68,10 @@ do
       end
       bits[#bits + 1] = string.format("%x", four)
     end
-    lobly.save(string.format("2 %d %d %d %d %s\n%s\n%s", played, won, streak, current, mark, table.concat(bits),
-      text:sub(1, 7000)))
+    local counts = {}
+    for i = 1, #wins_in do counts[i] = tostring(wins_in[i] or 0) end
+    lobly.save(string.format("3 %d %d %d %d %d %s %s\n%s\n%s", played, won, streak, best, current, mark,
+      table.concat(counts, ","), table.concat(bits), text:sub(1, 7000)))
   end
 
   -- The game that was left unfinished: its puzzle and what was played, or nil
@@ -85,15 +97,30 @@ do
     return current
   end
 
-  -- After each move. `state` is "play", "won" or "lost".
-  function words.keep(state, moves)
+  -- After each move. `state` is "play", "won" or "lost"; `tries`, for a win, how many it took.
+  function words.keep(state, moves, tries)
     if mark == "p" and state ~= "play" then
       played = played + 1
       won = won + (state == "won" and 1 or 0)
       streak = state == "won" and streak + 1 or 0
+      best = math.max(best, streak)
+      if state == "won" and tries then
+        for i = #wins_in + 1, tries do wins_in[i] = 0 end
+        wins_in[tries] = wins_in[tries] + 1
+      end
     end
     mark, text = state == "won" and "w" or state == "lost" and "l" or "p", moves
     save()
+  end
+
+  -- For a page of numbers: played, won, the current and the longest run, the wins by tries,
+  -- and how many of `count` puzzles have not come up since the list last ran out
+  function words.stats(count)
+    local seen = 0
+    for i in pairs(used) do
+      if i <= count then seen = seen + 1 end
+    end
+    return { played = played, won = won, streak = streak, best = best, wins_in = wins_in, left = count - seen }
   end
 
   function words.score()
@@ -141,11 +168,18 @@ do
           lobly.rect(x, row_y, key_w, key_h, "black", 8)
           color = "white"
         elseif kind == "near" then
-          lobly.frame(x, row_y, key_w, key_h, 5, 8)
-        elseif kind ~= "miss" then
+          -- Ringed, like its square in the grid
+          lobly.frame(x, row_y, key_w, key_h, 1, 8)
+          lobly.circle(x + key_w // 2, row_y + key_h // 2, 19)
+          lobly.circle(x + key_w // 2, row_y + key_h // 2, 15, "white")
+        elseif kind == "miss" then
+          -- Greyed out: not in the word
+          lobly.rect(x, row_y, key_w, key_h, "light", 8)
+          color = "gray"
+        else
           lobly.frame(x, row_y, key_w, key_h, 1, 8)
         end
-        local font = kind == "miss" and "small" or "large"
+        local font = "large"
         local _, text_h = lobly.text_size(letter, font)
         lobly.text(letter:upper(), x + key_w // 2, row_y + (key_h - text_h) // 2, font, "center", color)
         words.area(x, row_y, key_w + gap, key_h + gap, function() on_key(letter) end)

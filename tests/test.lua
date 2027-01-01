@@ -10,6 +10,9 @@ lobly = setmetatable({
   load = function() return saved end,
   millis = function() return 0 end,
   time = function() return 1800000000 end,
+  -- Lobly OS 0.5.0: fonts on the card, and the one that "book" draws with
+  fonts = function() return { "Noto Sans", "Noto Sans JP" } end,
+  book_font = function(name) book_font = name return name == nil or name:sub(1, 4) == "Noto" end,
 }, { __index = function() return noop end })
 
 -- A local variable that the app's functions use, by name
@@ -186,15 +189,22 @@ for id, count in pairs({ dailyword = 1942, ladder = 2000 }) do
   same(find(app, "words").score(), "Played 3   Won 1   In a row 0", "giving up")
   app.draw()
   app = open(id, true)
+  if id == "dailyword" then
+    same(find(app, "view"), "home", "Wordle opens at its numbers")
+    find(app, "new_game")()
+    app.draw()
+  end
   same(find(app, "state"), "play", "a finished game makes way for a new one")
   assert(find(app, "puzzle") ~= 1 and find(app, "puzzle") ~= 2 and find(app, "puzzle") ~= 4, "played in 1.0.0")
   local before = find(app, "puzzle")
   same(find(open(id, true), "puzzle"), before, "an unfinished game stays")
 end
 
--- Word Guess
+-- Wordle
 do
   local app = open("dailyword")
+  same(find(app, "view"), "home", "opens at its numbers")
+  find(app, "new_game")()
   local judge, is_word, answer_of = find(app, "judge"), find(app, "is_word"), find(app, "answer_of")
   local press, enter = find(app, "press"), find(app, "enter")
   same(table.concat(judge("speed", "erase"), " "), "near miss near near miss", "double letter")
@@ -227,6 +237,26 @@ do
     find(app, "new_game")()
     same(find(app, "state"), "play", "new game")
   end
+  local stats = find(app, "words").stats(1942)
+  same(stats.played, 1000, "played")
+  same(stats.won, 667, "won")
+  same(stats.wins_in[2], 667, "won in two")
+  same(stats.best, 2, "longest run")
+  same(stats.left, 1942 - 1001, "left")
+  -- A game left after a try counts as given up; one left untouched does not
+  play(find(app, "answer") == "crane" and "abide" or "crane")
+  find(app, "new_game")()
+  same(find(app, "words").stats(1942).played, 1001, "left after a try")
+  find(app, "new_game")()
+  same(find(app, "words").stats(1942).played, 1001, "left untouched")
+  app = open("dailyword", true)
+  same(find(app, "words").stats(1942).wins_in[2], 667, "the numbers are kept")
+  same(find(app, "state"), "play", "and the game")
+  find(app, "show")("home")
+  app.draw()
+  find(app, "resume")()
+  same(find(app, "view"), "game", "resume")
+  app.draw()
 end
 
 -- Word Ladder
@@ -253,25 +283,63 @@ do
   end
 end
 
--- Whodunit: one answer, no clue too many, and the same case from the same seed
-for level = 1, 3 do
-  for _ = 1, 150 do
+-- Whodunit: one answer, no clue too many, and the same case from the same number
+do
+  local longest, most_clues = 0, 0
+  for number = 1, 400 do
     local app = open("whodunit")
-    find(app, "new_case")(level)
+    local before_clock = os.clock()
+    find(app, "open_case")(number)
+    longest = math.max(longest, os.clock() - before_clock)
+    set(app, "tab", number % 2 == 0 and "table" or "clues")
     app.draw()
     local case = find(app, "case")
-    assert(#case.clues <= 12, "clues") -- 14 lines fit, and two are not clues
+    most_clues = math.max(most_clues, #case.clues)
     local before = saved
     local again = open("whodunit", true)
-    for i, clue in ipairs(case.clues) do same(find(again, "case").clues[i][1], clue[1], "clue") end
+    same(find(again, "number"), number, "whodunit keeps the open case")
+    for i, clue in ipairs(find(again, "case").clues) do same(clue[1], case.clues[i][1], "clue") end
+    find(again, "open_case")(number)
     same(saved, before, "whodunit restores")
     local truth = case.truth
     local picked, accuse = find(app, "picked"), find(app, "accuse")
-    picked[1], picked[2], picked[3] = truth.culprit, truth.objects[truth.culprit], truth.places[truth.culprit]
+    picked[1], picked[2], picked[3] = truth.culprit % case.n + 1, truth.objects[truth.culprit], truth.places[truth.culprit]
     accuse()
-    same(find(app, "solved"), true, "solved")
+    same(find(app, "solved_cases")[number], nil, "a wrong culprit")
+    picked[1] = truth.culprit
+    accuse()
+    same(find(app, "solved_cases")[number], true, "solved")
+    app.draw()
+    if number % 100 == 0 then
+      set(app, "view", "accuse")
+      app.draw()
+    end
+  end
+  assert(most_clues <= 12, "clues: " .. most_clues)
+  -- Solved cases carry over, and the home and the list show them
+  saved = nil
+  local app = open("whodunit")
+  for _, number in ipairs({ 1, 2, 150, 399 }) do
+    find(app, "open_case")(number)
+    find(app, "solved_cases")[number] = true
+  end
+  find(app, "open_case")(7)
+  app = open("whodunit", true)
+  same(find(app, "solved_count")(), 4, "solved cases")
+  same(find(app, "solved_count")(2), 1, "solved in a level")
+  same(find(app, "next_unsolved")(1), 3, "next unsolved")
+  for level = 1, 4 do
+    set(app, "shown_level", level)
+    set(app, "view", "cases")
     app.draw()
   end
+  set(app, "view", "home")
+  app.draw()
+  -- The random case of version 1 makes way for the numbered ones
+  saved = "1 2 12345 0 0 ...."
+  app = open("whodunit", true)
+  same(find(app, "number"), 0, "no case open")
+  io.write(string.format("Whodunit: at most %d clues, %.0f ms for the slowest case here\n", most_clues, longest * 1000))
 end
 
 -- Flashcards: the two decks are the same one, exported by Anki 25.9 in its current and its older format
@@ -379,7 +447,21 @@ do
   same(waits(2, 0, 10, 100), "10 min, 12 days, 25 days, 1.1 mo", "review")
   same(waits(2, 0, 1, 100), "10 min, 2 days, 3 days, 4 days", "first review")
   same(waits(3, 0, 1), "10 min, 15 min, 1 day, 2 days", "relearning")
-  for _, name in ipairs({ "1.db", "1.idx", "2.db", "2.idx" }) do os.remove(cards_dir .. name) end
+  -- The font of the cards is kept, and a font that has gone from the card falls back to the reading font
+  app.draw()
+  find(app, "show")("fonts")
+  app.draw()
+  find(app, "choose_font")("Noto Sans JP")
+  same(book_font, "Noto Sans JP", "font chosen")
+  app = open("flashcards", true)
+  same(find(app, "font_name"), "Noto Sans JP", "font kept")
+  find(app, "choose_font")(nil)
+  app = open("flashcards", true)
+  same(find(app, "font_name"), nil, "back to the reading font")
+  find(app, "choose_font")("Gone")
+  same(find(app, "font_name"), nil, "a missing font")
+  same(book_font, nil, "uses the reading font")
+  for _, name in ipairs({ "1.db", "1.idx", "2.db", "2.idx", "font.txt" }) do os.remove(cards_dir .. name) end
   files = {}
 end
 
