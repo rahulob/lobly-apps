@@ -1,0 +1,8 @@
+{
+  "name": "Word Ladder",
+  "version": "1.0.0",
+  "description": "One letter at a time, new each day",
+  "type": "game",
+  "api": 1,
+  "icon": "00000006006006006006006007ffe007ffe006006006006006006007ffe007ffe006006006006006006007ffe007ffe006006006006006006007ffe007ffe0060060060060000000"
+}

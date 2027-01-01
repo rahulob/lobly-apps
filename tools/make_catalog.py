@@ -1,4 +1,4 @@
-"""Check every app, put its icon in its app.json, and write catalog.json, the
+"""Check every app, put its icon and shared code in it, and write catalog.json, the
 list that Lobly OS downloads.
 
 Run from the repository's root after changing an app:
@@ -21,7 +21,20 @@ def read_icon(app_id):
     return "".join(f"{int(row.replace('#', '1').replace('.', '0'), 2):06x}" for row in rows)
 
 
+def share_code(folder):
+    """Copy shared/*.lua between its two marks, because an app is a single file."""
+    path = folder / "main.lua"
+    text = re.sub(
+        r"(--\[\[ (shared/\w+\.lua) \]\]\n).*?(--\[\[ end \]\]\n)",
+        lambda m: m[1] + (ROOT / m[2]).read_text(encoding="utf-8") + m[3],
+        path.read_text(encoding="utf-8"),
+        flags=re.S,
+    )
+    path.write_text(text, encoding="utf-8")
+
+
 def read_app(folder):
+    share_code(folder)
     if not re.fullmatch(r"[a-z0-9_-]{1,32}", folder.name):
         raise ValueError(f"{folder.name}: use lowercase letters, digits, - and _")
     manifest = json.loads((folder / "app.json").read_text(encoding="utf-8"))

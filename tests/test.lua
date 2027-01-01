@@ -159,8 +159,110 @@ for _, level in ipairs({ "easy", "medium", "hard" }) do
   end
 end
 
+-- The games with a puzzle a day
+for _, id in ipairs({ "dailyword", "ladder" }) do
+  local app = open(id)
+  local daily = find(app, "daily")
+  same(daily.day(2026, 1, 1), 1, "day 1")
+  same(daily.today(), daily.day(2027, 1, 15), "today")
+  for day = 1, 5000 do same(daily.day(daily.date(day)), day, "date") end
+  same(table.concat({ daily.date(daily.day(2028, 2, 29)) }, "-"), "2028-2-29", "leap day")
+end
+
+-- Daily Word
+do
+  local app = open("dailyword")
+  local judge, is_word, answer_of = find(app, "judge"), find(app, "is_word"), find(app, "answer_of")
+  local open_day, press, enter = find(app, "open_day"), find(app, "press"), find(app, "enter")
+  local daily = find(app, "daily")
+  same(table.concat(judge("speed", "erase"), " "), "near miss near near miss", "double letter")
+  same(table.concat(judge("allay", "llama"), " "), "near hit near near miss", "used up letter")
+  local seen = {}
+  for day = 1, 1900 do
+    local answer = answer_of(day)
+    assert(is_word(answer) and not seen[answer], answer)
+    seen[answer] = true
+  end
+  same(is_word("zzzzz"), false, "no word")
+  local function play(word)
+    for letter in word:gmatch(".") do press(letter) app.draw() end
+    enter()
+    app.draw()
+  end
+  for day = 1, 1000 do
+    open_day(day)
+    play("zzzzz")
+    same(#find(app, "tries"), 0, "not a word")
+    for _ = 1, 5 do find(app, "delete")() end
+    if day % 3 == 0 then
+      for _ = 1, 6 do play(answer_of(day) == "crane" and "abide" or "crane") end
+      same(find(app, "state"), "lost", "lost")
+    else
+      play("crane")
+      play(answer_of(day))
+      same(find(app, "state"), "won", "won")
+    end
+  end
+  open("dailyword", true)
+  app = open("dailyword", true)
+  daily = find(app, "daily")
+  same(daily.get(999), "l", "an old mark is kept")
+  same(daily.get(1), "w", "the oldest mark is kept")
+  same(select(2, daily.get(1000)), "crane" .. answer_of(1000), "the last tries are kept")
+  find(app, "show_calendar")()
+  app.draw()
+end
+
+-- Word Ladder
+do
+  local app = open("ladder")
+  local open_day, is_word = find(app, "open_day"), find(app, "is_word")
+  for day = 1, 2000 do
+    open_day(day)
+    local way = find(app, "solution")
+    assert(#way >= 5 and #way <= 7, "length")
+    for i = 2, #way do
+      assert(is_word(way[i]), way[i])
+      for place = 1, 4 do
+        if way[i]:sub(place, place) ~= way[i - 1]:sub(place, place) then
+          set(app, "selected", place)
+          find(app, "press")(way[i]:sub(place, place))
+          break
+        end
+      end
+      if day % 50 == 0 then app.draw() end
+      same(find(app, "steps")[i], way[i], "step")
+    end
+    same(find(app, "state"), "won", "won")
+  end
+  open_day(1)
+  app.draw()
+  same(find(open("ladder", true), "daily").get(2000), "w", "ladder restores")
+end
+
+-- Whodunit: one answer, no clue too many, and the same case from the same seed
+for level = 1, 3 do
+  for _ = 1, 150 do
+    local app = open("whodunit")
+    find(app, "new_case")(level)
+    app.draw()
+    local case = find(app, "case")
+    assert(#case.clues <= 9, "clues")
+    local before = saved
+    local again = open("whodunit", true)
+    for i, clue in ipairs(case.clues) do same(find(again, "case").clues[i][1], clue[1], "clue") end
+    same(saved, before, "whodunit restores")
+    local truth = case.truth
+    local picked, accuse = find(app, "picked"), find(app, "accuse")
+    picked[1], picked[2], picked[3] = truth.culprit, truth.objects[truth.culprit], truth.places[truth.culprit]
+    accuse()
+    same(find(app, "solved"), true, "solved")
+    app.draw()
+  end
+end
+
 -- Every app: taps, holds and swipes anywhere never fail
-for _, id in ipairs({ "pomodoro", "calculator", "2048", "minesweeper", "sudoku", "dice" }) do
+for _, id in ipairs({ "pomodoro", "calculator", "2048", "minesweeper", "sudoku", "dice", "dailyword", "ladder", "whodunit" }) do
   for _ = 1, 20 do
     local app = open(id)
     for _ = 1, 300 do

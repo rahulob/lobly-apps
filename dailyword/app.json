@@ -1,0 +1,8 @@
+{
+  "name": "Daily Word",
+  "version": "1.0.0",
+  "description": "A new five-letter word each day",
+  "type": "game",
+  "api": 1,
+  "icon": "0000000300c00300c01ffff87ffffe7ffffe7ffffe7ffffe7ffffe40000240000241818241818241998241998241bd8241bd8240ff0240e7024066024000022000041ffff8000000"
+}

@@ -27,6 +27,19 @@
       ]
     },
     {
+      "id": "dailyword",
+      "name": "Daily Word",
+      "version": "1.0.0",
+      "description": "A new five-letter word each day",
+      "type": "game",
+      "api": 1,
+      "icon": "0000000300c00300c01ffff87ffffe7ffffe7ffffe7ffffe7ffffe40000240000241818241818241998241998241bd8241bd8240ff0240e7024066024000022000041ffff8000000",
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    },
+    {
       "id": "dice",
       "name": "Dice",
       "version": "1.0.0",
@@ -73,6 +86,32 @@
       "type": "game",
       "api": 2,
       "icon": "7ffffe8081019c81399081099c81198481099c8139808101ffffff80810180b901808901808901808901808901ffffff8081018881399881298881398881099c81398081017ffffe",
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    },
+    {
+      "id": "whodunit",
+      "name": "Whodunit",
+      "version": "1.0.0",
+      "description": "Read the clues, name the culprit",
+      "type": "game",
+      "api": 1,
+      "icon": "00000003e0000ff8001c1c00380e00330600640300640300600300600300600300300600380e001c1d000ffb8003e7c00003e00001f00000f800007c00003e00001c000008000000",
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    },
+    {
+      "id": "ladder",
+      "name": "Word Ladder",
+      "version": "1.0.0",
+      "description": "One letter at a time, new each day",
+      "type": "game",
+      "api": 1,
+      "icon": "00000006006006006006006007ffe007ffe006006006006006006007ffe007ffe006006006006006006007ffe007ffe006006006006006006007ffe007ffe0060060060060000000",
       "files": [
         "app.json",
         "main.lua"

@@ -1,0 +1,8 @@
+{
+  "name": "Whodunit",
+  "version": "1.0.0",
+  "description": "Read the clues, name the culprit",
+  "type": "game",
+  "api": 1,
+  "icon": "00000003e0000ff8001c1c00380e00330600640300640300600300600300600300300600380e001c1d000ffb8003e7c00003e00001f00000f800007c00003e00001c000008000000"
+}
