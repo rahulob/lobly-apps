@@ -2,5 +2,7 @@
   "name": "Minesweeper",
   "version": "1.0.0",
   "description": "Find the mines, hold to flag",
-  "api": 2
+  "type": "game",
+  "api": 2,
+  "icon": "0000000018000018000018000c18300c3c3002ff4001ff80031fc0031fc0073fe07ffffe7ffffe07ffe003ffc003ffc001ff8002ff400c3c300c1830001800001800001800000000"
 }

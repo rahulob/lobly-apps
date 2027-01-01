@@ -2,5 +2,7 @@
   "name": "2048",
   "version": "1.0.0",
   "description": "Swipe to join equal tiles",
-  "api": 2
+  "type": "game",
+  "api": 2,
+  "icon": "0000003fc3fc4027fe4e271e42275e4e275e48275e4e271e4027fe4027fe3fc3fc0000000000003fc3fc7fe40275e4e275e4a271e4e27de4a27de4e27fe4027fe4023fc3fc000000"
 }

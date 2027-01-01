@@ -2,5 +2,7 @@
   "name": "Calculator",
   "version": "1.0.0",
   "description": "Sums with the keypad",
-  "api": 2
+  "type": "app",
+  "api": 2,
+  "icon": "00000007ffe008001010000813ffc813ffc813ffc813ffc813ffc81000081000081318c81318c81000081318c81318c81000c81318c81318c810000810000808001007ffe0000000"
 }

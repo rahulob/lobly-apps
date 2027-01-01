@@ -5,7 +5,9 @@
       "name": "2048",
       "version": "1.0.0",
       "description": "Swipe to join equal tiles",
+      "type": "game",
       "api": 2,
+      "icon": "0000003fc3fc4027fe4e271e42275e4e275e48275e4e271e4027fe4027fe3fc3fc0000000000003fc3fc7fe40275e4e275e4a271e4e27de4a27de4e27fe4027fe4023fc3fc000000",
       "files": [
         "app.json",
         "main.lua"
@@ -16,7 +18,9 @@
       "name": "Calculator",
       "version": "1.0.0",
       "description": "Sums with the keypad",
+      "type": "app",
       "api": 2,
+      "icon": "00000007ffe008001010000813ffc813ffc813ffc813ffc813ffc81000081000081318c81318c81000081318c81318c81000c81318c81318c810000810000808001007ffe0000000",
       "files": [
         "app.json",
         "main.lua"
@@ -27,7 +31,9 @@
       "name": "Dice",
       "version": "1.0.0",
       "description": "Roll up to six dice, d4 to d20",
+      "type": "game",
       "api": 2,
+      "icon": "000000003ff80040040080020098620098620080020000021ffc023ffe027fff0273e73273e7327fff027e7f047e7f787fff007fff0073e70073e7007fff003ffe001ffc00000000",
       "files": [
         "app.json",
         "main.lua"
@@ -38,7 +44,9 @@
       "name": "Minesweeper",
       "version": "1.0.0",
       "description": "Find the mines, hold to flag",
+      "type": "game",
       "api": 2,
+      "icon": "0000000018000018000018000c18300c3c3002ff4001ff80031fc0031fc0073fe07ffffe7ffffe07ffe003ffc003ffc001ff8002ff400c3c300c1830001800001800001800000000",
       "files": [
         "app.json",
         "main.lua"
@@ -47,9 +55,11 @@
     {
       "id": "pomodoro",
       "name": "Pomodoro",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "25 minutes of focus, then a break",
+      "type": "app",
       "api": 1,
+      "icon": "00000000180000180000180006186003dbc001ff8003ffc00624600c003018001818181830180c30180c30180c301f0c301f0c1800181800180c00300600600381c0007e00000000",
       "files": [
         "app.json",
         "main.lua"
@@ -60,7 +70,9 @@
       "name": "Sudoku",
       "version": "1.0.0",
       "description": "Three levels, with notes",
+      "type": "game",
       "api": 2,
+      "icon": "7ffffe8081019c81399081099c81198481099c8139808101ffffff80810180b901808901808901808901808901ffffff8081018881399881298881398881099c81398081017ffffe",
       "files": [
         "app.json",
         "main.lua"

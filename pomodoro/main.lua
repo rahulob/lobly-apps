@@ -1,5 +1,6 @@
 -- Pomodoro: 25 minutes of focus, then a 5 minute break. Every 4th break is 15 minutes.
--- The screen changes once a minute; each square of the grid is one minute.
+-- The time changes every second; each square of the grid is one minute. Quick
+-- refreshes leave ghosts, so once a minute the screen gets a clean one.
 
 local PHASES = {
   focus = { label = "Focus", minutes = 25, next_hint = "Time to focus" },
@@ -13,13 +14,17 @@ local done = 0 -- focus rounds finished in this set of 4
 local running = false
 local left_ms = PHASES.focus.minutes * 60000 -- as of started_at while running
 local started_at = 0
-local shown_minutes
+local shown_seconds
 local hint = "Ready when you are"
 local buttons = {}
 
 local function remaining()
   if not running then return left_ms end
   return math.max(0, left_ms - (lobly.millis() - started_at))
+end
+
+local function seconds_left()
+  return (remaining() + 999) // 1000
 end
 
 -- Kept on the card, so that closing the app does not lose the timer. While it
@@ -60,7 +65,7 @@ end
 
 local function toggle()
   if running then
-    left_ms = remaining()
+    left_ms = seconds_left() * 1000 -- whole seconds, as shown
     running = false
     hint = "Paused"
     lobly.keep_awake(false)
@@ -121,8 +126,28 @@ local function restore()
   end
 end
 
-local function minutes_left()
-  return (remaining() + 59999) // 60000
+-- A minute that has begun counts as left
+local function minutes_of(seconds)
+  return (seconds + 59) // 60
+end
+
+-- "24:59" as large as fits. Every character keeps its own cell, so that only
+-- the digits that change are redrawn on the panel.
+local function draw_time(seconds, center, y, height, max_width)
+  local scale, digit_w, colon_w, text_h = 9
+  repeat
+    scale = scale - 1
+    digit_w, text_h = lobly.text_size("0", scale)
+    digit_w = digit_w + scale
+    colon_w = lobly.text_size(":", scale) + scale
+  until digit_w * 4 + colon_w <= max_width or scale == 1
+  local x = center - (digit_w * 4 + colon_w) // 2
+  y = y + (height - text_h) // 2
+  for char in string.format("%02d:%02d", seconds // 60, seconds % 60):gmatch(".") do
+    local cell = char == ":" and colon_w or digit_w
+    lobly.big(char, x + cell // 2, y, scale, "center")
+    x = x + cell
+  end
 end
 
 local function button(label, x, y, w, h, action, filled)
@@ -146,9 +171,10 @@ function app.draw()
   local w, h = lobly.size()
   local top = lobly.header()
   local info = PHASES[phase]
-  local minutes = minutes_left()
+  local seconds = seconds_left()
+  local minutes = minutes_of(seconds)
   local center = w // 2
-  shown_minutes = minutes
+  shown_seconds = seconds
   buttons = {}
 
   lobly.text(info.label, center, top + 20, "large", "center")
@@ -160,9 +186,9 @@ function app.draw()
     if i > done then lobly.circle(x, top + 66, 5, "white") end
   end
 
-  lobly.big(tostring(minutes), center, top + 62, 8, "center")
-  local y = top + 272 -- just under the digits
-  lobly.text(running and "minutes left" or hint, center, y, "large", "center")
+  draw_time(seconds, center, top + 84, 176, w - 64)
+  local y = top + 272 -- under the digits
+  lobly.text(running and "Time left" or hint, center, y, "large", "center")
 
   -- Buttons sit at the bottom, and the grid is centred in the room between
   local margin, gap, button_h = 24, 12, 64
@@ -206,8 +232,11 @@ function app.tick()
   if not running then return end
   if remaining() <= 0 then
     finish_phase()
-  elseif minutes_left() ~= shown_minutes then
-    lobly.redraw()
+    return
+  end
+  local seconds = seconds_left()
+  if seconds ~= shown_seconds then
+    lobly.redraw(shown_seconds ~= nil and minutes_of(seconds) ~= minutes_of(shown_seconds))
   end
 end
 

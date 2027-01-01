@@ -2,5 +2,7 @@
   "name": "Dice",
   "version": "1.0.0",
   "description": "Roll up to six dice, d4 to d20",
-  "api": 2
+  "type": "game",
+  "api": 2,
+  "icon": "000000003ff80040040080020098620098620080020000021ffc023ffe027fff0273e73273e7327fff027e7f047e7f787fff007fff0073e70073e7007fff003ffe001ffc00000000"
 }
