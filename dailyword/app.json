@@ -1,8 +1,8 @@
 {
-  "name": "Daily Word",
-  "version": "1.0.0",
-  "description": "A new five-letter word each day",
+  "name": "Word Guess",
+  "version": "1.1.0",
+  "description": "Find the five-letter word",
   "type": "game",
   "api": 1,
-  "icon": "0000000300c00300c01ffff87ffffe7ffffe7ffffe7ffffe7ffffe40000240000241818241818241998241998241bd8241bd8240ff0240e7024066024000022000041ffff8000000"
+  "icon": "0000001ffff83ffffc40000240000240000240000240000241818241818241998241998241bd8241bd8240ff0240e7024000024000024000024000024000023ffffc1ffff8000000"
 }

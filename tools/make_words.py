@@ -1,11 +1,11 @@
-"""Write the word lists of Daily Word and Word Ladder into their main.lua.
+"""Write the word lists of Word Guess and Word Ladder into their main.lua.
 
 The words come from SCOWL (licenses/SCOWL.txt), in Debian's package "scowl":
 
     python3 tools/make_words.py /usr/share/dict/scowl
 
-The same SCOWL gives the same puzzles for every day. A change here changes the
-puzzles of past days too, so add new ones at the end instead.
+The same SCOWL gives the same lists. A save names a puzzle by its place in the
+list, so add new ones at the end instead of changing the order.
 """
 
 import random
@@ -111,4 +111,4 @@ while len(ladders) < 2000:
     ladders.append("".join(way))
 put("ladder", "LADDERS", " ".join(ladders))
 put("ladder", "WORDS", "".join(sorted(steps)))
-print(f"{len(answers)} daily words from {len(guesses)}; {len(ladders)} ladders over {len(steps)} words")
+print(f"{len(answers)} words to find from {len(guesses)}; {len(ladders)} ladders over {len(steps)} words")

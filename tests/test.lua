@@ -159,27 +159,49 @@ for _, level in ipairs({ "easy", "medium", "hard" }) do
   end
 end
 
--- The games with a puzzle a day
-for _, id in ipairs({ "dailyword", "ladder" }) do
+-- The word games: no puzzle comes back before all were played, and saves carry over
+for id, count in pairs({ dailyword = 1942, ladder = 2000 }) do
   local app = open(id)
-  local daily = find(app, "daily")
-  same(daily.day(2026, 1, 1), 1, "day 1")
-  same(daily.today(), daily.day(2027, 1, 15), "today")
-  for day = 1, 5000 do same(daily.day(daily.date(day)), day, "date") end
-  same(table.concat({ daily.date(daily.day(2028, 2, 29)) }, "-"), "2028-2-29", "leap day")
+  local words = find(app, "words")
+  saved = nil
+  words.load()
+  for _ = 1, 2 do
+    local seen, last = {}, nil
+    for _ = 1, count do
+      last = words.pick(count)
+      assert(last >= 1 and last <= count and not seen[last], "a puzzle came back")
+      seen[last] = true
+      words.keep("won", "")
+      if math.random(20) == 1 then words.load() end
+    end
+  end
+  same(words.score(), string.format("Played %d   Won %d   In a row %d", 2 * count, 2 * count, 2 * count), "score")
+
+  saved = "1 wl.p\n2 cranecrane\n4 " .. (id == "ladder" and find(app, "solution_of")(4)[1] or "crane") .. "\n"
+  app = open(id, true)
+  same(find(app, "puzzle"), 4, "the open day of 1.0.0 goes on")
+  same(#(find(app, id == "ladder" and "steps" or "tries")), 1, "with its words")
+  same(find(app, "words").score(), "Played 2   Won 1   In a row 0", "the score of 1.0.0")
+  find(app, "give_up")()
+  same(find(app, "words").score(), "Played 3   Won 1   In a row 0", "giving up")
+  app.draw()
+  app = open(id, true)
+  same(find(app, "state"), "play", "a finished game makes way for a new one")
+  assert(find(app, "puzzle") ~= 1 and find(app, "puzzle") ~= 2 and find(app, "puzzle") ~= 4, "played in 1.0.0")
+  local before = find(app, "puzzle")
+  same(find(open(id, true), "puzzle"), before, "an unfinished game stays")
 end
 
--- Daily Word
+-- Word Guess
 do
   local app = open("dailyword")
   local judge, is_word, answer_of = find(app, "judge"), find(app, "is_word"), find(app, "answer_of")
-  local open_day, press, enter = find(app, "open_day"), find(app, "press"), find(app, "enter")
-  local daily = find(app, "daily")
+  local press, enter = find(app, "press"), find(app, "enter")
   same(table.concat(judge("speed", "erase"), " "), "near miss near near miss", "double letter")
   same(table.concat(judge("allay", "llama"), " "), "near hit near near miss", "used up letter")
   local seen = {}
-  for day = 1, 1900 do
-    local answer = answer_of(day)
+  for number = 1, 1942 do
+    local answer = answer_of(number)
     assert(is_word(answer) and not seen[answer], answer)
     seen[answer] = true
   end
@@ -189,36 +211,30 @@ do
     enter()
     app.draw()
   end
-  for day = 1, 1000 do
-    open_day(day)
+  for game = 1, 1000 do
+    local answer = find(app, "answer")
     play("zzzzz")
     same(#find(app, "tries"), 0, "not a word")
     for _ = 1, 5 do find(app, "delete")() end
-    if day % 3 == 0 then
-      for _ = 1, 6 do play(answer_of(day) == "crane" and "abide" or "crane") end
+    play(answer == "crane" and "abide" or "crane")
+    if game % 3 == 0 then
+      for _ = 1, 5 do play(answer == "crane" and "abide" or "crane") end
       same(find(app, "state"), "lost", "lost")
     else
-      play("crane")
-      play(answer_of(day))
+      play(answer)
       same(find(app, "state"), "won", "won")
     end
+    find(app, "new_game")()
+    same(find(app, "state"), "play", "new game")
   end
-  open("dailyword", true)
-  app = open("dailyword", true)
-  daily = find(app, "daily")
-  same(daily.get(999), "l", "an old mark is kept")
-  same(daily.get(1), "w", "the oldest mark is kept")
-  same(select(2, daily.get(1000)), "crane" .. answer_of(1000), "the last tries are kept")
-  find(app, "show_calendar")()
-  app.draw()
 end
 
 -- Word Ladder
 do
   local app = open("ladder")
-  local open_day, is_word = find(app, "open_day"), find(app, "is_word")
-  for day = 1, 2000 do
-    open_day(day)
+  local open_puzzle, is_word = find(app, "open_puzzle"), find(app, "is_word")
+  for number = 1, 2000 do
+    open_puzzle(number, "")
     local way = find(app, "solution")
     assert(#way >= 5 and #way <= 7, "length")
     for i = 2, #way do
@@ -230,14 +246,11 @@ do
           break
         end
       end
-      if day % 50 == 0 then app.draw() end
+      if number % 50 == 0 then app.draw() end
       same(find(app, "steps")[i], way[i], "step")
     end
     same(find(app, "state"), "won", "won")
   end
-  open_day(1)
-  app.draw()
-  same(find(open("ladder", true), "daily").get(2000), "w", "ladder restores")
 end
 
 -- Whodunit: one answer, no clue too many, and the same case from the same seed
@@ -247,7 +260,7 @@ for level = 1, 3 do
     find(app, "new_case")(level)
     app.draw()
     local case = find(app, "case")
-    assert(#case.clues <= 9, "clues")
+    assert(#case.clues <= 12, "clues") -- 14 lines fit, and two are not clues
     local before = saved
     local again = open("whodunit", true)
     for i, clue in ipairs(case.clues) do same(find(again, "case").clues[i][1], clue[1], "clue") end

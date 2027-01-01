@@ -10,12 +10,12 @@ Apps for Lobly OS, firmware for the Seeed reTerminal Sticky. On the device, open
 | Game | |
 | --- | --- |
 | 2048 | Swipe to join equal tiles |
-| Daily Word | A five-letter word each day, with a calendar of past ones |
 | Dice | Roll up to six dice, d4 to d20 |
 | Minesweeper | Find the mines; hold a square to flag it |
 | Sudoku | Three levels, with notes |
 | Whodunit | Read the clues, mark the grid, name the culprit |
-| Word Ladder | Change one letter at a time; a new ladder each day |
+| Word Guess | Find the five-letter word in six tries (folder `dailyword`) |
+| Word Ladder | Get from one word to another, one letter at a time |
 
 ## Change or add an app
 
@@ -32,10 +32,8 @@ Each folder is one app: `app.json` describes it, `main.lua` is the code (Lua 5.4
 
 The icon is the picture in `icons/<folder>.txt`: 24 lines of 24 characters, `#` for black and `.` for white. The device draws it at twice that size.
 
-## Daily puzzles
+## Word games
 
-Daily Word and Word Ladder carry their puzzles in the code, so they need no Wi-Fi. The first puzzle is for 1 January 2026. Once the list is used up, it starts again. The calendar and the keyboard are in `shared/daily.lua`: change them there, not in the games.
+Word Guess and Word Ladder carry their puzzles in the code, so they need no Wi-Fi. Each new game picks one at random, and none comes back before all were played. The choice, the score and the keyboard are in `shared/words.lua`: change them there, not in the games.
 
-Before Lobly OS 0.4.0 an app cannot tell the time zone, so there the day changes at midnight UTC.
-
-`tools/make_words.py` made the word lists from SCOWL (`licenses/SCOWL.txt`). Do not run it again for a game that people already play: it would change the puzzles of past days.
+`tools/make_words.py` made the word lists from SCOWL (`licenses/SCOWL.txt`). A save names a puzzle by its place in the list, so add new ones at the end.
