@@ -1,6 +1,6 @@
 {
   "name": "Whodunit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "400 cases in four levels: read the clues, name the culprit",
   "type": "game",
   "api": 1,

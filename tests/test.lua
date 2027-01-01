@@ -162,6 +162,56 @@ for _, level in ipairs({ "easy", "medium", "hard" }) do
   end
 end
 
+-- Sudoku: the clock, the times of each level, and saves of version 1
+do
+  local now = 0
+  local millis = lobly.millis
+  lobly.millis = function() return now end
+  local app = open("sudoku")
+  same(find(app, "view"), "home", "Sudoku opens at its numbers")
+  find(app, "start_level")("medium")
+  same(find(app, "view"), "game", "a new puzzle is shown")
+  now = 65000
+  app.tap(1, 1)
+  same(find(app, "seconds")(), 65, "the clock runs on the puzzle")
+  find(app, "show")("home")
+  now = 200000
+  app.tick()
+  same(find(app, "seconds")(), 65, "the clock stops on the home page")
+  find(app, "show")("game")
+  now = 200000 + 20 * 60 * 1000
+  app.tick()
+  same(find(app, "seconds")(), 65 + 5 * 60 - 135, "the clock stops when nobody taps")
+  app.tap(1, 1)
+  local solution, given, digits = find(app, "solution"), find(app, "given"), find(app, "digits")
+  local enter = find(app, "enter")
+  for i = 1, 81 do
+    if not given[i] then
+      set(app, "selected", i)
+      enter(solution[i])
+    end
+  end
+  same(find(app, "solved"), true, "solved")
+  local time = find(app, "seconds")()
+  same(find(app, "scores").medium[1], 1, "one medium solved")
+  same(find(app, "scores").medium[2], time, "its time is the best")
+  app.draw()
+  app.stop()
+  local before = saved
+  app = open("sudoku", true)
+  same(find(app, "scores").medium[3], time, "the times are kept")
+  app.stop()
+  same(saved, before, "sudoku restores its times")
+  -- Version 1 had no times
+  saved = "1 hard " .. before:match(" (%x+)$")
+  app = open("sudoku", true)
+  same(find(app, "level"), "hard", "a game of version 1 goes on")
+  same(find(app, "scores").medium[1], 0, "with no times")
+  find(app, "show")("game")
+  app.draw()
+  lobly.millis = millis
+end
+
 -- The word games: no puzzle comes back before all were played, and saves carry over
 for id, count in pairs({ dailyword = 1942, ladder = 2000 }) do
   local app = open(id)
@@ -189,8 +239,8 @@ for id, count in pairs({ dailyword = 1942, ladder = 2000 }) do
   same(find(app, "words").score(), "Played 3   Won 1   In a row 0", "giving up")
   app.draw()
   app = open(id, true)
-  if id == "dailyword" then
-    same(find(app, "view"), "home", "Wordle opens at its numbers")
+  do
+    same(find(app, "view"), "home", "opens at its numbers")
     find(app, "new_game")()
     app.draw()
   end
@@ -262,6 +312,8 @@ end
 -- Word Ladder
 do
   local app = open("ladder")
+  same(find(app, "view"), "home", "Word Ladder opens at its numbers")
+  find(app, "new_game")()
   local open_puzzle, is_word = find(app, "open_puzzle"), find(app, "is_word")
   for number = 1, 2000 do
     open_puzzle(number, "")
@@ -339,6 +391,39 @@ do
   saved = "1 2 12345 0 0 ...."
   app = open("whodunit", true)
   same(find(app, "number"), 0, "no case open")
+  -- A yes crosses out the rest of its row and column in its block, and taking it back undoes that
+  saved = nil
+  app = open("whodunit")
+  find(app, "open_case")(150)
+  local marks, mark, n = find(app, "marks"), find(app, "mark"), find(app, "case").n
+  mark(2)
+  mark(2)
+  same(marks[2], "o", "a yes")
+  for k = 1, n do
+    same(marks[k] == "a" or k == 2, true, "the rest of its row")
+    same(marks[(k - 1) * 2 * n + 2] == "a" or k == 1, true, "the rest of its column")
+  end
+  same(marks[n + 1], nil, "the other block stays")
+  mark(n + 2)
+  same(marks[n + 2], "x", "a no")
+  mark(2)
+  same(marks[2], nil, "the yes taken back")
+  same(marks[1], nil, "and its crosses")
+  same(marks[n + 2], "x", "but not a no of your own")
+  mark(3)
+  mark(3)
+  app = open("whodunit", true)
+  same(find(app, "marks")[1], "a", "crosses come back with the case")
+  set(app, "view", "case")
+  set(app, "tab", "table")
+  app.draw()
+  -- Every suspect has a face of their own
+  local faces = {}
+  for _, parts in ipairs(find(app, "FACES")) do
+    local key = table.concat(parts, " ")
+    assert(not faces[key], "two faces alike: " .. key)
+    faces[key] = true
+  end
   io.write(string.format("Whodunit: at most %d clues, %.0f ms for the slowest case here\n", most_clues, longest * 1000))
 end
 

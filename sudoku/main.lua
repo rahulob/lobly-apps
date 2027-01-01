@@ -1,4 +1,5 @@
 -- Sudoku: pick a square, then a digit. The dark digits can't be changed.
+-- The clock runs while the puzzle is on the screen; the home page keeps the times.
 
 -- Made by tools/make_sudoku.py. Each letter is the solution's digit: a to i are
 -- shown from the start, A to I are left to find. Every new game shuffles one of
@@ -69,6 +70,33 @@ local selected = 41
 local note_mode, checked, solved = false, false, false
 local zones = {}
 local cell, left, grid_y
+local view = "home" -- "home" or "game"
+-- For each level: puzzles solved, the best time and all the time, in seconds
+local scores = { easy = { 0, 0, 0 }, medium = { 0, 0, 0 }, hard = { 0, 0, 0 } }
+local elapsed_ms = 0 -- on this puzzle
+local mark_ms, last_input_ms = 0, 0
+local IDLE_MS = 5 * 60 * 1000 -- with no tap for this long, the clock stops
+local new_best = false
+local shown_minute = -1
+
+local function running() return view == "game" and not solved end
+
+-- Adds the time since the last call to the puzzle's, if it was on the screen and in use
+local function clock()
+  local now = lobly.millis()
+  if running() then
+    local until_ms = math.min(now, last_input_ms + IDLE_MS)
+    if until_ms > mark_ms then elapsed_ms = elapsed_ms + (until_ms - mark_ms) end
+  end
+  mark_ms = now
+end
+
+local function seconds() return elapsed_ms // 1000 end
+
+local function duration(total)
+  if total >= 3600 then return string.format("%d:%02d:%02d", total // 3600, total // 60 % 60, total % 60) end
+  return string.format("%d:%02d", total // 60, total % 60)
+end
 
 local function shuffled(list)
   for i = #list, 2, -1 do
@@ -103,6 +131,7 @@ local function new_game()
     notes[i] = 0
   end
   selected, note_mode, checked, solved = 41, false, false, false
+  elapsed_ms, new_best = 0, false
 end
 
 local function save()
@@ -110,11 +139,26 @@ local function save()
   for i = 1, 81 do
     cells[i] = string.format("%d%d%d%03x", solution[i], given[i] and 1 or 0, digits[i], notes[i])
   end
-  lobly.save("1 " .. level .. " " .. table.concat(cells))
+  local kept = {}
+  for _, name in ipairs(LEVELS) do kept[#kept + 1] = table.concat(scores[name], " ") end
+  -- Version 2 adds the times to version 1
+  lobly.save(string.format("2 %s %d %s %s", level, seconds(), table.concat(kept, " "), table.concat(cells)))
 end
 
 local function restore()
-  local name, cells = (lobly.load() or ""):match("^1 (%a+) (%x+)$")
+  local saved = lobly.load() or ""
+  local name, cells = saved:match("^1 (%a+) (%x+)$")
+  if not name then
+    local time, numbers
+    name, time, numbers, cells = saved:match("^2 (%a+) (%d+) ([%d ]+) (%x+)$")
+    if not name then return false end
+    local list = {}
+    for n in numbers:gmatch("%d+") do list[#list + 1] = math.tointeger(tonumber(n)) end
+    if #list == 9 then
+      for k, level_name in ipairs(LEVELS) do scores[level_name] = { list[k * 3 - 2], list[k * 3 - 1], list[k * 3] } end
+    end
+    elapsed_ms = (math.tointeger(tonumber(time)) or 0) * 1000
+  end
   if not NAMES[name] or #cells ~= 81 * 6 then return false end
   level = name
   for i = 1, 81 do
@@ -149,28 +193,121 @@ local function enter(digit)
   for i = 1, 81 do
     if digits[i] ~= solution[i] then return end
   end
+  clock()
   solved = true
+  local score, time = scores[level], math.max(1, seconds())
+  new_best = score[2] == 0 or time < score[2]
+  score[1], score[3] = score[1] + 1, score[3] + time
+  if new_best then score[2] = time end
   lobly.beep(2000, 120)
   lobly.beep(2600, 200)
 end
 
-local function button(label, x, y, w, h, filled, action)
+local function button(label, x, y, w, h, filled, action, font)
+  font = font or "large"
   if filled then lobly.rect(x, y, w, h, "black", 10) else lobly.frame(x, y, w, h, 2, 10) end
-  local _, text_h = lobly.text_size(label, "large")
-  lobly.text(label, x + w // 2, y + (h - text_h) // 2, "large", "center", filled and "white" or "black")
+  local _, text_h = lobly.text_size(label, font)
+  lobly.text(label, x + w // 2, y + (h - text_h) // 2, font, "center", filled and "white" or "black")
   zones[#zones + 1] = { x = x, y = y, w = w, h = h, action = action }
+end
+
+local function show(name)
+  clock()
+  view = name
+  mark_ms = lobly.millis()
+  lobly.redraw(true)
+end
+
+local function start_level(name)
+  level = name
+  new_game()
+  show("game")
+end
+
+local function left_to_fill()
+  local empty = 0
+  for i = 1, 81 do
+    if digits[i] ~= solution[i] then empty = empty + 1 end
+  end
+  return empty
+end
+
+-- A small sudoku box for the top of the home page: a 3 by 3 block with a few digits
+local function emblem(x, y, size)
+  local third = size // 3
+  lobly.frame(x, y, size, size, 4, 6)
+  for k = 1, 2 do
+    lobly.rect(x + k * third - 1, y + 4, 2, size - 8)
+    lobly.rect(x + 4, y + k * third - 1, size - 8, 2)
+  end
+  for i, digit in pairs({ [1] = "5", [5] = "3", [9] = "7", [3] = "1" }) do
+    local cx, cy = x + (i - 1) % 3 * third + third // 2, y + (i - 1) // 3 * third + third // 2
+    lobly.text(digit, cx, cy - 12, "medium", "center")
+  end
+end
+
+-- Home: the puzzle to go back to, and for each level how many were solved and how fast
+local function draw_home(top)
+  local w, h = lobly.size()
+  local y = top + 20
+  emblem(24, y, 72)
+  local solved_all, time_all = 0, 0
+  for _, name in ipairs(LEVELS) do
+    solved_all, time_all = solved_all + scores[name][1], time_all + scores[name][3]
+  end
+  lobly.text(solved_all == 1 and "1 puzzle solved" or string.format("%d puzzles solved", solved_all), 112, y + 2, "large")
+  lobly.text(string.format("%s spent solving them", duration(time_all)), 112, y + 40, "small")
+  y = y + 100
+
+  if not solved then
+    local label = string.format("Resume %s   ·   %s", NAMES[level], duration(seconds()))
+    button(label, 24, y, w - 48, 64, true, function() show("game") end)
+    lobly.text(string.format("%d squares left. The clock stops while you are away.", left_to_fill()), w // 2, y + 72,
+      "small", "center")
+    y = y + 110
+  else
+    lobly.text("Pick a level for a new puzzle", w // 2, y + 20, "medium", "center")
+    y = y + 70
+  end
+
+  local card_h = (h - 24 - y) // 3 - 12
+  for _, name in ipairs(LEVELS) do
+    local score = scores[name]
+    lobly.frame(24, y, w - 48, card_h, 2, 12)
+    lobly.text(NAMES[name], 44, y + 16, "large")
+    local facts = {
+      { tostring(score[1]), "Solved" },
+      { score[2] > 0 and duration(score[2]) or "-", "Best" },
+      { score[1] > 0 and duration(score[3] // score[1]) or "-", "Average" },
+    }
+    local col_w = (w - 48 - 40 - 130) // 3
+    for k, fact in ipairs(facts) do
+      local x = 44 + (k - 1) * col_w
+      lobly.text(fact[1], x, y + card_h - 66, "large")
+      lobly.text(fact[2], x, y + card_h - 34, "small")
+    end
+    button("New", w - 24 - 20 - 110, y + (card_h - 56) // 2, 110, 56, false, function() start_level(name) end)
+    y = y + card_h + 12
+  end
 end
 
 local app = {}
 
 function app.start()
   if not restore() then new_game() end
+  view = "home"
+  mark_ms, last_input_ms = lobly.millis(), lobly.millis()
 end
 
 function app.draw()
-  local w = lobly.size()
-  local top = lobly.header()
+  local w, h = lobly.size()
+  local top = lobly.header("Sudoku")
   zones = {}
+  if view == "home" then
+    cell = nil
+    draw_home(top)
+    return
+  end
   cell = 50
   left, grid_y = (w - cell * 9) // 2, top + 14
 
@@ -205,9 +342,10 @@ function app.draw()
   end
 
   local y = grid_y + cell * 9 + 8
-  local message = NAMES[level] .. ", " .. empty .. " left"
+  shown_minute = seconds() // 60
+  local message = string.format("%s   ·   %d left   ·   %d min", NAMES[level], empty, shown_minute)
   if solved then
-    message = "Solved!"
+    message = string.format(new_best and "Solved in %s, a new best!" or "Solved in %s", duration(seconds()))
   elseif checked then
     message = wrong == 0 and "No mistakes so far" or wrong == 1 and "1 mistake" or wrong .. " mistakes"
   end
@@ -226,20 +364,19 @@ function app.draw()
   button("Erase", 15 + third + 8, y, third, 50, false, function() enter(0) end)
   button("Check", 15 + (third + 8) * 2, y, third, 50, false, function() checked = not checked end)
   y = y + 58
-  lobly.text("New:", 18, y + 11, "large")
-  local level_w = (w - 30 - 66 - 16) // 3
-  for i, name in ipairs(LEVELS) do
-    button(NAMES[name], 81 + (level_w + 8) * (i - 1), y, level_w, 50, false, function()
-      level = name
-      new_game()
-      lobly.redraw(true)
-    end)
+  local half = (w - 30 - 8) // 2
+  if solved then
+    button("Stats", 15, y, half, 50, false, function() show("home") end)
+    button("New " .. NAMES[level], 15 + half + 8, y, half, 50, true, function() start_level(level) end)
+  else
+    button("Pause and stats", 15, y, w - 30, 50, false, function() show("home") end)
   end
 end
 
 function app.tap(x, y)
-  if not cell then return end
-  if x >= left and x < left + cell * 9 and y >= grid_y and y < grid_y + cell * 9 then
+  clock()
+  last_input_ms = lobly.millis()
+  if cell and x >= left and x < left + cell * 9 and y >= grid_y and y < grid_y + cell * 9 then
     selected = (y - grid_y) // cell * 9 + (x - left) // cell + 1
     lobly.redraw()
     return
@@ -254,6 +391,22 @@ function app.tap(x, y)
   end
 end
 
-app.stop = save
+function app.tick()
+  clock()
+  if running() and seconds() // 60 ~= shown_minute then lobly.redraw() end
+end
+
+function app.button(name)
+  clock()
+  last_input_ms = lobly.millis()
+  if name == "confirm" and view == "home" then
+    if solved then start_level(level) else show("game") end
+  end
+end
+
+function app.stop()
+  clock()
+  save()
+end
 
 return app

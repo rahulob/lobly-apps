@@ -149,7 +149,42 @@ do
     words.area(x, y, w, h, action)
   end
 
-  -- `style(letter)` is "hit", "near", "miss" or nothing. `extra` is a list of { label, action }.
+  -- A line drawn with round dots, in any color
+  local function stroke(x1, y1, x2, y2, r, color)
+    local steps = math.max(math.abs(x2 - x1), math.abs(y2 - y1)) // 2 + 1
+    for k = 0, steps do
+      lobly.circle(x1 + (x2 - x1) * k // steps, y1 + (y2 - y1) * k // steps, r, color)
+    end
+  end
+
+  -- A key beside the letters: { label, action [, "enter" or "delete"] }
+  local function side_key(key, x, y, w, h)
+    if key[3] == "enter" then
+      -- Black, with a white tick
+      lobly.rect(x, y, w, h, "black", 8)
+      local cx, cy = x + w // 2, y + h // 2
+      stroke(cx - 13, cy + 1, cx - 4, cy + 10, 3, "white")
+      stroke(cx - 4, cy + 10, cx + 13, cy - 10, 3, "white")
+      words.area(x, y, w, h, key[2])
+    elseif key[3] == "delete" then
+      -- A backspace key: a label pointing left, with a cross in it
+      lobly.frame(x, y, w, h, 2, 8)
+      local cx, cy = x + w // 2, y + h // 2
+      local l, r, t, b = cx - 19, cx + 17, cy - 12, cy + 12
+      lobly.line(l, cy, l + 11, t, 3)
+      lobly.line(l, cy, l + 11, b, 3)
+      lobly.line(l + 11, t, r, t, 3)
+      lobly.line(l + 11, b, r, b, 3)
+      lobly.line(r, t, r, b, 3)
+      lobly.line(cx - 3, cy - 6, cx + 9, cy + 6, 3)
+      lobly.line(cx - 3, cy + 6, cx + 9, cy - 6, 3)
+      words.area(x, y, w, h, key[2])
+    else
+      words.button(key[1], x, y, w, h, key[2], false, "small")
+    end
+  end
+
+  -- `style(letter)` is "hit", "near", "miss" or nothing. `left` and `right` are keys for side_key().
   function words.keyboard(y, on_key, style, left, right)
     local w = lobly.size()
     local key_w, gap, key_h = 43, 4, 60
@@ -157,9 +192,9 @@ do
       local row_y = y + (r - 1) * (key_h + gap)
       local x = (w - #letters * (key_w + gap) + gap) // 2
       if r == 3 then
-        if left then words.button(left[1], 7, row_y, x - gap - 7, key_h, left[2], false, "small") end
+        if left then side_key(left, 7, row_y, x - gap - 7, key_h) end
         local after = x + #letters * (key_w + gap)
-        if right then words.button(right[1], after, row_y, w - 7 - after, key_h, right[2], false, "small") end
+        if right then side_key(right, after, row_y, w - 7 - after, key_h) end
       end
       for letter in letters:gmatch(".") do
         local kind = style and style(letter)
@@ -168,18 +203,14 @@ do
           lobly.rect(x, row_y, key_w, key_h, "black", 8)
           color = "white"
         elseif kind == "near" then
-          -- Ringed, like its square in the grid
-          lobly.frame(x, row_y, key_w, key_h, 1, 8)
-          lobly.circle(x + key_w // 2, row_y + key_h // 2, 19)
-          lobly.circle(x + key_w // 2, row_y + key_h // 2, 15, "white")
+          lobly.frame(x, row_y, key_w, key_h, 5, 8)
         elseif kind == "miss" then
-          -- Greyed out: not in the word
-          lobly.rect(x, row_y, key_w, key_h, "light", 8)
+          -- Not in the word: small and gray, with no key around it
           color = "gray"
         else
           lobly.frame(x, row_y, key_w, key_h, 1, 8)
         end
-        local font = "large"
+        local font = kind == "miss" and "small" or "large"
         local _, text_h = lobly.text_size(letter, font)
         lobly.text(letter:upper(), x + key_w // 2, row_y + (key_h - text_h) // 2, font, "center", color)
         words.area(x, row_y, key_w + gap, key_h + gap, function() on_key(letter) end)
@@ -202,6 +233,8 @@ local steps = {} -- the player's words, the first one included
 local selected -- the place of the letter to change
 local state -- "play", "won" or "lost"
 local message
+local view = "home" -- "home" or "game"
+local MOST_OVER = 5 -- the last bar of the home page counts this many steps over the shortest, or more
 
 local function is_word(word)
   local low, high = 0, #WORDS // LENGTH - 1
@@ -232,7 +265,7 @@ local function solution_of(number)
 end
 
 local function open_puzzle(number, moves)
-  puzzle, state, selected, message = number, "play", nil, nil
+  puzzle, state, selected, message, view = number, "play", nil, nil, "game"
   solution = solution_of(number)
   steps = split(moves)
   if steps[1] ~= solution[1] then steps = { solution[1] } end
@@ -241,7 +274,18 @@ end
 
 local function new_game() open_puzzle(words.pick(ladder_count), "") end
 
-local function keep() words.keep(state, table.concat(steps)) end
+-- A win counts by its steps over the shortest way: 1 is the shortest
+local function keep()
+  local over = math.min(#steps - #solution, MOST_OVER) + 1
+  words.keep(state, table.concat(steps), state == "won" and over or nil)
+end
+
+local function show(name)
+  return function()
+    view, message = name, nil
+    lobly.redraw(true)
+  end
+end
 
 local function press(letter)
   if state ~= "play" then return end
@@ -283,8 +327,9 @@ local function give_up()
   lobly.redraw(true)
 end
 
--- `style` is "solid", "plain" or "edit"
-local function draw_word(word, y, size, style)
+-- `style` is "solid", "plain" or "edit". With `marked`, the letters that are already
+-- those of the goal are underlined.
+local function draw_word(word, y, size, style, marked)
   local w = lobly.size()
   local gap = 6
   local left = (w - LENGTH * (size + gap) + gap) // 2
@@ -294,7 +339,11 @@ local function draw_word(word, y, size, style)
     local x = left + (i - 1) * (size + gap)
     local filled = style == "solid" or style == "edit" and i == selected
     if filled then lobly.rect(x, y, size, size, "black", 8) else lobly.frame(x, y, size, size, style == "edit" and 3 or 1, 8) end
-    lobly.big(word:sub(i, i):upper(), x + size // 2, y + (size - text_h) // 2, scale, "center", filled and "white" or "black")
+    local color = filled and "white" or "black"
+    lobly.big(word:sub(i, i):upper(), x + size // 2, y + (size - text_h) // 2 - (marked and 2 or 0), scale, "center", color)
+    if marked and word:sub(i, i) == solution[#solution]:sub(i, i) then
+      lobly.rect(x + size // 5, y + size - size // 7 - 2, size - 2 * (size // 5), math.max(3, size // 14), color, 2)
+    end
     if style == "edit" then
       words.area(x - gap // 2, y, size + gap, size, function()
         selected, message = i, nil
@@ -309,7 +358,79 @@ local app = {}
 function app.start()
   words.load()
   local number, moves = words.unfinished(ladder_count)
-  if number then open_puzzle(number, moves) else new_game() end
+  if number then open_puzzle(number, moves) end
+  view = "home"
+end
+
+local function number_text(n)
+  local text = tostring(n)
+  while true do
+    local changed
+    text, changed = text:gsub("^(%d+)(%d%d%d)", "%1,%2")
+    if changed == 0 then return text end
+  end
+end
+
+-- Home: the score, how close to the shortest way the wins were, and the open ladder
+local function draw_home(top)
+  local w, h = lobly.size()
+  -- A short ladder: the first word, a step, the goal
+  local demo = { "cold", "cord", "word" }
+  local size, gap = 40, 6
+  for k, word in ipairs(demo) do
+    local x0 = (w - 4 * (size + gap) + gap) // 2
+    local y0 = top + 14 + (k - 1) * (size + 6)
+    for i = 1, 4 do
+      local x = x0 + (i - 1) * (size + gap)
+      local solid = k ~= 2
+      if solid then lobly.rect(x, y0, size, size, "black", 8) else lobly.frame(x, y0, size, size, 1, 8) end
+      local letter = word:sub(i, i)
+      local _, text_h = lobly.text_size("A", 1)
+      local color = solid and "white" or "black"
+      lobly.big(letter:upper(), x + size // 2, y0 + (size - text_h) // 2 - 2, 1, "center", color)
+      if k < 3 and letter == demo[3]:sub(i, i) then
+        lobly.rect(x + 8, y0 + size - 7, size - 16, 3, color, 2)
+      end
+    end
+  end
+
+  local s = words.stats(ladder_count)
+  local y = top + 166
+  local boxes = { { number_text(s.won), "Solved" }, { number_text(s.played), "Played" },
+    { s.played > 0 and tostring(s.won * 100 // s.played) or "0", "Win %" }, { tostring(s.streak), "In a row" } }
+  for k, box in ipairs(boxes) do
+    local cx = w * (2 * k - 1) // 8
+    lobly.big(box[1], cx, y, #box[1] > 4 and 1 or 2, "center")
+    lobly.text(box[2], cx, y + 64, "small", "center")
+  end
+  y = y + 96
+  lobly.text(string.format("Best run %d   ·   %s of %s ladders left", s.best, number_text(s.left),
+    number_text(ladder_count)), w // 2, y, "small", "center")
+  y = y + 36
+  lobly.text("Steps over the shortest way", 24, y, "large")
+  y = y + 40
+  local most = 1
+  for i = 1, MOST_OVER + 1 do most = math.max(most, s.wins_in[i] or 0) end
+  local last = state == "won" and math.min(#steps - #solution, MOST_OVER) + 1 or nil
+  local room = w - 24 - 64 - 24
+  for i = 1, MOST_OVER + 1 do
+    local count = s.wins_in[i] or 0
+    local label = i == 1 and "None" or i == MOST_OVER + 1 and (i - 1) .. "+" or tostring(i - 1)
+    lobly.text(label, 24, y + 3, "small")
+    local bar = math.max(36, room * count // most)
+    local filled = count > 0
+    if filled then lobly.rect(72, y, bar, 26, i == last and "black" or "gray", 6) else lobly.frame(72, y, bar, 26, 1, 6) end
+    lobly.text(tostring(count), 72 + bar - 10, y + 2, "small", "right", filled and "white" or "black")
+    y = y + 33
+  end
+
+  if state == "play" then
+    words.button(#steps > 1 and string.format("Resume   ·   %d steps so far", #steps - 1) or "Resume", 24, h - 168,
+      w - 48, 64, show("game"), true, "large")
+    words.button("New game", 24, h - 88, w - 48, 64, new_game, false, "large")
+  else
+    words.button("New game", 24, h - 88, w - 48, 64, new_game, true, "large")
+  end
 end
 
 local function draw_finished(top)
@@ -331,28 +452,35 @@ local function draw_finished(top)
     if skipped and i == room - 1 then
       lobly.text(string.format("%d more", #shown - room + 1), w // 2, y + 10, "medium", "center")
     else
-      draw_word(last and shown[#shown] or shown[i], y, size, (i == 1 or last) and "solid" or "plain")
+      draw_word(last and shown[#shown] or shown[i], y, size, (i == 1 or last) and "solid" or "plain", not last)
     end
     y = y + size + 6
   end
   lobly.text(words.score(), w // 2, h - 124, "medium", "center")
-  words.button("New game", 24, h - 88, w - 48, 64, new_game, true, "large")
+  local half = (w - 48 - 12) // 2
+  words.button("Stats", 24, h - 88, half, 64, show("home"), false, "large")
+  words.button("New game", 24 + half + 12, h - 88, half, 64, new_game, true, "large")
 end
 
 function app.draw()
   local w, h = lobly.size()
   local top = lobly.header("Word Ladder")
   words.clear()
+  if view == "home" or not state then
+    draw_home(top)
+    return
+  end
   if state ~= "play" then
     draw_finished(top)
     return
   end
 
+  words.button("Stats", 16, top + 8, 96, 44, show("home"))
   -- The first word, the last few steps, the word to change, and the goal
-  local y = top + 20
+  local y = top + 64
   local size, row = 40, 46
   if #steps > 1 then
-    draw_word(steps[1], y, size, "solid")
+    draw_word(steps[1], y, size, "solid", true)
     y = y + row
     local from = math.max(2, #steps - 3)
     if from > 2 then from = from + 1 end
@@ -361,11 +489,11 @@ function app.draw()
       y = y + row
     end
     for i = from, #steps - 1 do
-      draw_word(steps[i], y, size, "plain")
+      draw_word(steps[i], y, size, "plain", true)
       y = y + row
     end
   end
-  draw_word(steps[#steps], y + 4, 60, "edit")
+  draw_word(steps[#steps], y + 4, 60, "edit", true)
 
   local goal_y = h - 198 - 84
   lobly.text("Goal", 24, goal_y + 8, "medium")
@@ -379,7 +507,9 @@ end
 function app.tap(x, y) words.tap(x, y) end
 
 function app.button(name)
-  if name == "confirm" and state ~= "play" then new_game() end
+  if name == "confirm" and (view == "home" or state ~= "play") then
+    if view == "home" and state == "play" then show("game")() else new_game() end
+  end
 end
 
 return app

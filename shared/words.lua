@@ -144,7 +144,42 @@ do
     words.area(x, y, w, h, action)
   end
 
-  -- `style(letter)` is "hit", "near", "miss" or nothing. `extra` is a list of { label, action }.
+  -- A line drawn with round dots, in any color
+  local function stroke(x1, y1, x2, y2, r, color)
+    local steps = math.max(math.abs(x2 - x1), math.abs(y2 - y1)) // 2 + 1
+    for k = 0, steps do
+      lobly.circle(x1 + (x2 - x1) * k // steps, y1 + (y2 - y1) * k // steps, r, color)
+    end
+  end
+
+  -- A key beside the letters: { label, action [, "enter" or "delete"] }
+  local function side_key(key, x, y, w, h)
+    if key[3] == "enter" then
+      -- Black, with a white tick
+      lobly.rect(x, y, w, h, "black", 8)
+      local cx, cy = x + w // 2, y + h // 2
+      stroke(cx - 13, cy + 1, cx - 4, cy + 10, 3, "white")
+      stroke(cx - 4, cy + 10, cx + 13, cy - 10, 3, "white")
+      words.area(x, y, w, h, key[2])
+    elseif key[3] == "delete" then
+      -- A backspace key: a label pointing left, with a cross in it
+      lobly.frame(x, y, w, h, 2, 8)
+      local cx, cy = x + w // 2, y + h // 2
+      local l, r, t, b = cx - 19, cx + 17, cy - 12, cy + 12
+      lobly.line(l, cy, l + 11, t, 3)
+      lobly.line(l, cy, l + 11, b, 3)
+      lobly.line(l + 11, t, r, t, 3)
+      lobly.line(l + 11, b, r, b, 3)
+      lobly.line(r, t, r, b, 3)
+      lobly.line(cx - 3, cy - 6, cx + 9, cy + 6, 3)
+      lobly.line(cx - 3, cy + 6, cx + 9, cy - 6, 3)
+      words.area(x, y, w, h, key[2])
+    else
+      words.button(key[1], x, y, w, h, key[2], false, "small")
+    end
+  end
+
+  -- `style(letter)` is "hit", "near", "miss" or nothing. `left` and `right` are keys for side_key().
   function words.keyboard(y, on_key, style, left, right)
     local w = lobly.size()
     local key_w, gap, key_h = 43, 4, 60
@@ -152,9 +187,9 @@ do
       local row_y = y + (r - 1) * (key_h + gap)
       local x = (w - #letters * (key_w + gap) + gap) // 2
       if r == 3 then
-        if left then words.button(left[1], 7, row_y, x - gap - 7, key_h, left[2], false, "small") end
+        if left then side_key(left, 7, row_y, x - gap - 7, key_h) end
         local after = x + #letters * (key_w + gap)
-        if right then words.button(right[1], after, row_y, w - 7 - after, key_h, right[2], false, "small") end
+        if right then side_key(right, after, row_y, w - 7 - after, key_h) end
       end
       for letter in letters:gmatch(".") do
         local kind = style and style(letter)
@@ -163,18 +198,14 @@ do
           lobly.rect(x, row_y, key_w, key_h, "black", 8)
           color = "white"
         elseif kind == "near" then
-          -- Ringed, like its square in the grid
-          lobly.frame(x, row_y, key_w, key_h, 1, 8)
-          lobly.circle(x + key_w // 2, row_y + key_h // 2, 19)
-          lobly.circle(x + key_w // 2, row_y + key_h // 2, 15, "white")
+          lobly.frame(x, row_y, key_w, key_h, 5, 8)
         elseif kind == "miss" then
-          -- Greyed out: not in the word
-          lobly.rect(x, row_y, key_w, key_h, "light", 8)
+          -- Not in the word: small and gray, with no key around it
           color = "gray"
         else
           lobly.frame(x, row_y, key_w, key_h, 1, 8)
         end
-        local font = "large"
+        local font = kind == "miss" and "small" or "large"
         local _, text_h = lobly.text_size(letter, font)
         lobly.text(letter:upper(), x + key_w // 2, row_y + (key_h - text_h) // 2, font, "center", color)
         words.area(x, row_y, key_w + gap, key_h + gap, function() on_key(letter) end)

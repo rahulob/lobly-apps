@@ -81,8 +81,8 @@
     {
       "id": "sudoku",
       "name": "Sudoku",
-      "version": "1.0.0",
-      "description": "Three levels, with notes",
+      "version": "1.1.0",
+      "description": "Three levels, with notes, a clock and your best times",
       "type": "game",
       "api": 2,
       "icon": "7ffffe8081019c81399081099c81198481099c8139808101ffffff80810180b901808901808901808901808901ffffff8081018881399881298881398881099c81398081017ffffe",
@@ -94,7 +94,7 @@
     {
       "id": "whodunit",
       "name": "Whodunit",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "description": "400 cases in four levels: read the clues, name the culprit",
       "type": "game",
       "api": 1,
@@ -107,7 +107,7 @@
     {
       "id": "ladder",
       "name": "Word Ladder",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "description": "Change one letter at a time",
       "type": "game",
       "api": 1,
@@ -120,7 +120,7 @@
     {
       "id": "dailyword",
       "name": "Wordle",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "description": "Find the five-letter word in six tries",
       "type": "game",
       "api": 1,

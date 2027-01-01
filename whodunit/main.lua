@@ -21,12 +21,20 @@ local OBJECTS = { { "Rope", "the rope" }, { "Knife", "the knife" }, { "Vase", "t
 local PLACES = { { "Attic", "in the attic" }, { "Study", "in the study" }, { "Porch", "on the porch" },
   { "Barn", "in the barn" }, { "Pier", "on the pier" }, { "Crypt", "in the crypt" }, { "Tower", "in the tower" },
   { "Hall", "in the hall" }, { "Lodge", "in the lodge" } }
+-- A face for each suspect: the hair, and one more thing. Nothing here is worn in the
+-- clues, so a face never gives anything away.
+local FACES = { { "long", "earrings" }, { "flat", "beard" }, { "bun" }, { "spiky", "brows" }, { "curly" },
+  { "side", "moustache" }, { "ponytail", "freckles" }, { "bald", "beard" }, { "long", "freckles" }, { "mohawk" },
+  { "bun", "earrings" }, { "curly", "moustache" }, { "ponytail", "brows" }, { "flat", "freckles" },
+  { "side", "earrings" }, { "spiky", "grin" } }
+local FACE_OF = {}
+for i, name in ipairs(SUSPECTS) do FACE_OF[name] = FACES[i] end
 local VICTIMS = { "Lord Ashby", "Madame Fleur", "Captain Brine", "Doctor Quill", "Judge Marrow", "Baron Holt",
   "Professor Tweed", "Lady Winter" }
 
 local number = 0 -- the open case, 0 before the first
 local case
-local marks = {} -- of the table squares: "x" or "o"
+local marks = {} -- of the table squares: "x" no, "o" yes, or "a" no because of a yes
 local solved_cases = {} -- by number
 local view = "home" -- "home", "cases", "case" or "accuse"
 local tab = "clues" -- on a case: "clues" or "table"
@@ -210,6 +218,75 @@ local function icon(name, x, y, scale, color)
   for _, r in ipairs(runs_of(name)) do
     lobly.rect(x + r[2] * scale, y + r[1] * scale, r[3] * scale, scale, color or "black")
   end
+end
+
+-- The face of the suspect called `name` in a square of `size`, drawn in `ink` on `paper`
+local function face(name, x, y, size, ink, paper)
+  ink, paper = ink or "black", paper or "white"
+  local parts = FACE_OF[name] or FACES[1]
+  local hair, extra = parts[1], parts[2]
+  local function u(v) return v * size // 32 end
+  local cx, cy, r = x + u(16), y + u(18), u(11)
+  -- Behind the head
+  if hair == "long" then
+    lobly.rect(cx - r - u(2), cy - u(4), 2 * r + u(4), r + u(6), ink, u(4))
+  elseif hair == "ponytail" then
+    lobly.circle(cx + r + u(2), cy - u(2), u(5), ink)
+  elseif hair == "bun" then
+    lobly.circle(cx, cy - r - u(2), u(5), ink)
+  end
+  lobly.circle(cx, cy, r, ink)
+  lobly.circle(cx, cy, r - math.max(2, u(2)), paper)
+  -- On top of the head
+  if hair == "flat" or hair == "long" or hair == "bun" or hair == "ponytail" then
+    lobly.rect(cx - r, cy - r, 2 * r, u(8), ink, u(5))
+  elseif hair == "side" then
+    lobly.rect(cx - r, cy - r, 2 * r, u(8), ink, u(5))
+    lobly.rect(cx - u(4), cy - r, u(2), u(6), paper)
+  elseif hair == "curly" then
+    for k = -2, 2 do lobly.circle(cx + k * u(5), cy - r + u(2) + (k * k) // 2 * u(1), u(4), ink) end
+  elseif hair == "spiky" then
+    for k = -2, 2 do
+      local sx = cx + k * u(5)
+      lobly.rect(sx - u(2), cy - r - u(3), u(4), u(8), ink)
+    end
+    lobly.rect(cx - r + u(2), cy - r + u(1), 2 * r - u(4), u(5), ink, u(2))
+  elseif hair == "mohawk" then
+    lobly.rect(cx - u(3), cy - r - u(5), u(6), u(12), ink, u(2))
+  elseif hair == "bald" then
+    lobly.circle(cx - r, cy + u(1), u(3), ink)
+    lobly.circle(cx + r, cy + u(1), u(3), ink)
+  end
+  -- The face
+  local eye = math.max(2, u(2))
+  lobly.circle(cx - u(4), cy + u(1), eye, ink)
+  lobly.circle(cx + u(4), cy + u(1), eye, ink)
+  if extra == "brows" then
+    lobly.rect(cx - u(7), cy - u(3), u(6), math.max(2, u(2)), ink)
+    lobly.rect(cx + u(1), cy - u(3), u(6), math.max(2, u(2)), ink)
+  end
+  if extra == "beard" then
+    lobly.rect(cx - r + u(2), cy + u(4), 2 * r - u(4), r - u(3), ink, u(5))
+    lobly.rect(cx - u(3), cy + u(6), u(6), math.max(2, u(2)), paper)
+  elseif extra == "moustache" then
+    lobly.rect(cx - u(5), cy + u(5), u(10), u(3), ink, u(1))
+  elseif extra == "grin" then
+    lobly.rect(cx - u(5), cy + u(5), u(10), u(4), ink, u(2))
+  else
+    lobly.rect(cx - u(3), cy + u(6), u(6), math.max(2, u(2)), ink)
+  end
+  if extra == "freckles" then
+    for _, dx in ipairs({ -7, -5, 5, 7 }) do lobly.circle(cx + u(dx), cy + u(4), math.max(1, u(1)), ink) end
+  elseif extra == "earrings" then
+    lobly.circle(cx - r - u(1), cy + u(6), u(2), ink)
+    lobly.circle(cx + r + u(1), cy + u(6), u(2), ink)
+  end
+end
+
+-- A line of round dots, in any color
+local function stroke(x1, y1, x2, y2, r, color)
+  local steps = math.max(math.abs(x2 - x1), math.abs(y2 - y1)) // 2 + 1
+  for k = 0, steps do lobly.circle(x1 + (x2 - x1) * k // steps, y1 + (y2 - y1) * k // steps, r, color) end
 end
 
 -- Random numbers that the seed repeats, so that only the seed has to be kept
@@ -397,6 +474,30 @@ local function solved_count(level)
   return count
 end
 
+-- The table has three blocks: suspects by objects, suspects by places, places by objects.
+-- A yes rules out the rest of its row and its column in its block.
+local function cross_for_ticks()
+  local n = case.n
+  local width = 2 * n
+  for i = 1, 4 * n * n do
+    if marks[i] == "a" then marks[i] = nil end
+  end
+  for row = 1, width do
+    for column = 1, row <= n and width or n do
+      if marks[(row - 1) * width + column] == "o" then
+        local rows_from = row <= n and 1 or n + 1
+        local columns_from = column <= n and 1 or n + 1
+        for k = 0, n - 1 do
+          local same_row = (row - 1) * width + columns_from + k
+          local same_column = (rows_from + k - 1) * width + column
+          if not marks[same_row] then marks[same_row] = "a" end
+          if not marks[same_column] then marks[same_column] = "a" end
+        end
+      end
+    end
+  end
+end
+
 -- Version 2: the open case, its wrong accusations and its table, then the solved cases as bits
 local function save()
   local text = {}
@@ -416,7 +517,7 @@ end
 
 local function load()
   local saved = lobly.load() or ""
-  local n, errors, grid, bits = saved:match("^2 (%d+) (%d+) ([%.xo]*)\n(%x*)$")
+  local n, errors, grid, bits = saved:match("^2 (%d+) (%d+) ([%.xoa]*)\n(%x*)$")
   if not n then return end -- the single random case of version 1 is not kept
   for i = 1, #bits do
     local four = tonumber(bits:sub(i, i), 16)
@@ -432,6 +533,7 @@ local function load()
       local kind = grid:sub(i, i)
       marks[i] = kind ~= "." and kind or nil
     end
+    cross_for_ticks()
   end
 end
 
@@ -463,9 +565,11 @@ local function next_unsolved(n)
   end
 end
 
--- Blank, then crossed out, then certain
+-- Blank, then no, then yes
 local function mark(i)
-  marks[i] = marks[i] == nil and "x" or marks[i] == "x" and "o" or nil
+  local now = marks[i]
+  marks[i] = (now == nil and "x") or ((now == "x" or now == "a") and "o") or nil
+  cross_for_ticks()
   save()
   lobly.redraw()
 end
@@ -614,7 +718,7 @@ local function draw_clues(y, bottom, w)
   local items = { { "victim", intro() } }
   if case.statements then
     items[#items + 1] = { nil, "Only the culprit lies:", true }
-    for _, statement in ipairs(case.statements) do items[#items + 1] = { "says", statement } end
+    for s, statement in ipairs(case.statements) do items[#items + 1] = { { face = case.suspects[s] }, statement } end
   end
   for _, clue in ipairs(case.clues) do items[#items + 1] = { "clue", clue[1] } end
   for _, font in ipairs({ "medium", "small" }) do
@@ -628,7 +732,11 @@ local function draw_clues(y, bottom, w)
     if y + height <= bottom or font == "small" then
       for _, entry in ipairs(lines) do
         local item, wrapped = entry[1], entry[2]
-        if item[1] then icon(item[1], 16, y + 2, 2) end
+        if type(item[1]) == "table" then
+          face(item[1].face, 16, y + 2, 32)
+        elseif item[1] then
+          icon(item[1], 16, y + 2, 2)
+        end
         for i, line in ipairs(wrapped) do
           lobly.text(line, 16 + 40, y + (i - 1) * line_h + (#wrapped == 1 and 6 or 0), item[3] and "medium" or font)
         end
@@ -659,7 +767,7 @@ local function draw_table(y, bottom)
   for row = 1, 2 * n do
     local cy = y + (row - 1) * cell
     if row <= n then
-      icon("suspect", 8, cy + (cell - 32) // 2, 2)
+      face(case.suspects[row], 8, cy + (cell - 32) // 2, 32)
       lobly.text(case.suspects[row], 44, cy + (cell - text_h) // 2, "medium")
     else
       local place = case.places[row - n][1]
@@ -671,11 +779,17 @@ local function draw_table(y, bottom)
       local i = (row - 1) * 2 * n + column
       lobly.frame(x, cy, cell + 1, cell + 1, 1)
       local cx, my = x + cell // 2, cy + cell // 2
-      if marks[i] == "x" then
-        lobly.line(cx - 9, my - 9, cx + 9, my + 9, 3)
-        lobly.line(cx - 9, my + 9, cx + 9, my - 9, 3)
+      if marks[i] == "x" or marks[i] == "a" then
+        -- Thinner when a yes crossed it out
+        local t, arm = marks[i] == "x" and 3 or 1, cell // 5
+        lobly.line(cx - arm, my - arm, cx + arm, my + arm, t)
+        lobly.line(cx - arm, my + arm, cx + arm, my - arm, t)
       elseif marks[i] == "o" then
-        lobly.circle(cx, my, 13)
+        -- A tick that fills the square
+        local q = cell // 8
+        local pen = math.max(2, cell // 16)
+        stroke(x + 2 * q, my, x + 3 * q + q // 2, cy + cell - 2 * q, pen, "black")
+        stroke(x + 3 * q + q // 2, cy + cell - 2 * q, x + cell - 2 * q, cy + 2 * q, pen, "black")
       end
       if not solved_cases[number] then area(x, cy, cell, cell, function() mark(i) end) end
     end
@@ -754,7 +868,11 @@ local function draw_accuse(top)
       local on = picked[row] == k
       if on then lobly.rect(x, by, item_w, 92, "black", 10) else lobly.frame(x, by, item_w, 92, 2, 10) end
       local color = on and "white" or "black"
-      icon(row == 1 and "suspect" or name, x + item_w // 2 - 16, by + 12, 2, color)
+      if row == 1 then
+        face(name, x + item_w // 2 - 16, by + 12, 32, color, on and "black" or "white")
+      else
+        icon(name, x + item_w // 2 - 16, by + 12, 2, color)
+      end
       lobly.text(name, x + item_w // 2, by + 56, "medium", "center", color)
       area(x, by, item_w, 92, function()
         picked[row], message = k, nil
