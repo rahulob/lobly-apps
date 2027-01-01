@@ -1,0 +1,6 @@
+{
+  "name": "Minesweeper",
+  "version": "1.0.0",
+  "description": "Find the mines, hold to flag",
+  "api": 2
+}

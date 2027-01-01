@@ -1,0 +1,6 @@
+{
+  "name": "Dice",
+  "version": "1.0.0",
+  "description": "Roll up to six dice, d4 to d20",
+  "api": 2
+}

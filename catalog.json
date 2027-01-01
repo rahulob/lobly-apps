@@ -1,0 +1,70 @@
+{
+  "apps": [
+    {
+      "id": "2048",
+      "name": "2048",
+      "version": "1.0.0",
+      "description": "Swipe to join equal tiles",
+      "api": 2,
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    },
+    {
+      "id": "calculator",
+      "name": "Calculator",
+      "version": "1.0.0",
+      "description": "Sums with the keypad",
+      "api": 2,
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    },
+    {
+      "id": "dice",
+      "name": "Dice",
+      "version": "1.0.0",
+      "description": "Roll up to six dice, d4 to d20",
+      "api": 2,
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    },
+    {
+      "id": "minesweeper",
+      "name": "Minesweeper",
+      "version": "1.0.0",
+      "description": "Find the mines, hold to flag",
+      "api": 2,
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    },
+    {
+      "id": "pomodoro",
+      "name": "Pomodoro",
+      "version": "1.0.0",
+      "description": "25 minutes of focus, then a break",
+      "api": 1,
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    },
+    {
+      "id": "sudoku",
+      "name": "Sudoku",
+      "version": "1.0.0",
+      "description": "Three levels, with notes",
+      "api": 2,
+      "files": [
+        "app.json",
+        "main.lua"
+      ]
+    }
+  ]
+}
